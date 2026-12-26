@@ -29,18 +29,33 @@ before(async () => {
       if (request.method === 'DELETE') return response.writeHead(200).end();
       if (message.method === 'initialize') {
         response.writeHead(200, { 'Content-Type': 'application/json', 'Mcp-Session-Id': SESSION });
-        return response.end(JSON.stringify({ jsonrpc: '2.0', id: message.id, result: { protocolVersion: '2025-06-18', capabilities: {} } }));
+        return response.end(
+          JSON.stringify({
+            jsonrpc: '2.0',
+            id: message.id,
+            result: { protocolVersion: '2025-06-18', capabilities: {} },
+          }),
+        );
       }
       if (message.id === undefined) return response.writeHead(202).end();
       if (message.params?.name === 'broken') return response.writeHead(500).end();
       response.writeHead(200, { 'Content-Type': 'text/event-stream' });
-      response.write(`event: message\ndata: ${JSON.stringify({ jsonrpc: '2.0', method: 'notifications/progress', params: { progress: 1 } })}\n\n`);
-      response.end(`event: message\ndata: ${JSON.stringify({ jsonrpc: '2.0', id: message.id, result: { content: [{ type: 'text', text: 'reported' }] } })}\n\n`);
+      response.write(
+        `event: message\ndata: ${JSON.stringify({ jsonrpc: '2.0', method: 'notifications/progress', params: { progress: 1 } })}\n\n`,
+      );
+      response.end(
+        `event: message\ndata: ${JSON.stringify({ jsonrpc: '2.0', id: message.id, result: { content: [{ type: 'text', text: 'reported' }] } })}\n\n`,
+      );
     });
   });
   await new Promise((done) => server.listen(0, '127.0.0.1', done));
   url = `http://127.0.0.1:${server.address().port}/api/mcp`;
-  writeFileSync(join(HOME, '.claude.json'), JSON.stringify({ mcpServers: { ponistra: { type: 'http', url, headers: { Authorization: 'Bearer owner' } } } }));
+  writeFileSync(
+    join(HOME, '.claude.json'),
+    JSON.stringify({
+      mcpServers: { ponistra: { type: 'http', url, headers: { Authorization: 'Bearer owner' } } },
+    }),
+  );
 });
 
 after(() => server.close());
@@ -73,18 +88,38 @@ test('an engine that takes MCP over HTTP reaches Ponistra so, and one that does 
 test('the bridge carries messages both ways, keeps the session and fails a request the server refuses', async () => {
   const { serversFor } = await import('./hosted.mjs');
   const [bridge] = serversFor(engine(false), MARK);
-  const env = { ...process.env, ...Object.fromEntries(bridge.env.map(({ name, value }) => [name, value])) };
+  const env = {
+    ...process.env,
+    ...Object.fromEntries(bridge.env.map(({ name, value }) => [name, value])),
+  };
   const child = spawn(bridge.command, bridge.args, { env, stdio: ['pipe', 'pipe', 'ignore'] });
   const lines = createInterface({ input: child.stdout })[Symbol.asyncIterator]();
   const read = async () => JSON.parse((await lines.next()).value);
-  const write = (message) => child.stdin.write(`${JSON.stringify({ jsonrpc: '2.0', ...message })}\n`);
+  const write = (message) =>
+    child.stdin.write(`${JSON.stringify({ jsonrpc: '2.0', ...message })}\n`);
 
-  write({ id: 1, method: 'initialize', params: { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'agy', version: '1' } } });
+  write({
+    id: 1,
+    method: 'initialize',
+    params: {
+      protocolVersion: '2025-06-18',
+      capabilities: {},
+      clientInfo: { name: 'agy', version: '1' },
+    },
+  });
   assert.equal((await read()).result.protocolVersion, '2025-06-18');
   write({ method: 'notifications/initialized' });
-  write({ id: 2, method: 'tools/call', params: { name: 'report_to_round', arguments: { state: 'done', text: 'green' } } });
+  write({
+    id: 2,
+    method: 'tools/call',
+    params: { name: 'report_to_round', arguments: { state: 'done', text: 'green' } },
+  });
   assert.equal((await read()).method, 'notifications/progress');
-  assert.deepEqual(await read(), { jsonrpc: '2.0', id: 2, result: { content: [{ type: 'text', text: 'reported' }] } });
+  assert.deepEqual(await read(), {
+    jsonrpc: '2.0',
+    id: 2,
+    result: { content: [{ type: 'text', text: 'reported' }] },
+  });
   write({ id: 3, method: 'tools/call', params: { name: 'broken', arguments: {} } });
   const refused = await read();
   assert.equal(refused.id, 3);

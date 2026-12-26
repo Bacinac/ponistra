@@ -252,7 +252,12 @@ failed=
 # The workspace's node tests in its dev image, outside its compose service, whose /tmp is a
 # noexec tmpfs that the tests' stand-in Claude Code is written to and run from.
 workspace_tests() {
-  docker compose build -q workspace &&
+  mkdir -p frontend/node_modules
+  # The frontend's linter and formatter with its own Prettier settings, which a file outside its
+  # folder would not find by itself.
+  docker compose run --rm --no-deps -T -v "$PWD/workspace:/workspace:ro" --entrypoint sh frontend -c \
+    'sh packages.sh && npx oxlint --deny-warnings -c /workspace/.oxlintrc.json /workspace && npx prettier --config .prettierrc.json --check "/workspace/*.mjs" /workspace/.oxlintrc.json' &&
+    docker compose build -q workspace &&
     docker run --rm -v "$PWD/workspace:/w:ro" -w /w --entrypoint node ponistra/workspace:dev --test
 }
 

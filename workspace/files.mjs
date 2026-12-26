@@ -26,7 +26,8 @@ import { pipeline } from 'node:stream/promises';
 import { basename, dirname, join, relative, sep } from 'node:path';
 import { Refusal } from './hosted.mjs';
 
-export const FILES = /^\/ponistra\/files(\/(read|raw|write|folder|rename|remove|put|stat|mode|owner))?$/;
+export const FILES =
+  /^\/ponistra\/files(\/(read|raw|write|folder|rename|remove|put|stat|mode|owner))?$/;
 // Larger than this a file is only downloaded; the editor would hold it all in the page.
 const EDITED = 1024 * 1024;
 const WRITE_BODY = 4 * EDITED + 64 * 1024;
@@ -37,7 +38,8 @@ const CHANGE_BODY = REMOVED * (PATH + 8) + 64 * 1024;
 const HIDDEN = new Set(['.git']);
 const BY_NAME = new Intl.Collator('hr', { numeric: true, sensitivity: 'base' });
 
-const denied = (error) => (error.code === 'EACCES' || error.code === 'EPERM' ? new Refusal(403, 'not_permitted') : error);
+const denied = (error) =>
+  error.code === 'EACCES' || error.code === 'EPERM' ? new Refusal(403, 'not_permitted') : error;
 
 const hashOf = (bytes) => createHash('sha256').update(bytes).digest('hex');
 
@@ -45,13 +47,15 @@ const inside = (base, real) => real === base || real.startsWith(`${base}${sep}`)
 
 /** The project's folder as the disk has it, only for a folder the workspace lists. */
 const baseOf = (folder, folders) => {
-  if (typeof folder !== 'string' || !folders().includes(folder)) throw new Refusal(404, 'unknown_folder');
+  if (typeof folder !== 'string' || !folders().includes(folder))
+    throw new Refusal(404, 'unknown_folder');
   return realpathSync(folder);
 };
 
 /** A path asked within a place, which a text of no more than PATH characters names. */
 const askedPath = (path) => {
-  if (typeof path !== 'string' || path.length > PATH || path.includes('\0')) throw new Refusal(400, 'invalid_path');
+  if (typeof path !== 'string' || path.length > PATH || path.includes('\0'))
+    throw new Refusal(400, 'invalid_path');
   return path;
 };
 
@@ -101,7 +105,11 @@ const entryOf = (base, directory, name, symbolic) => {
 /** Folders first, then by name as Croatian orders it. */
 const ordered = (entries) =>
   entries.sort((one, other) =>
-    (one.kind === 'folder') !== (other.kind === 'folder') ? (one.kind === 'folder' ? -1 : 1) : BY_NAME.compare(one.name, other.name),
+    (one.kind === 'folder') !== (other.kind === 'folder')
+      ? one.kind === 'folder'
+        ? -1
+        : 1
+      : BY_NAME.compare(one.name, other.name),
   );
 
 const listed = (folder, path, folders) => {
@@ -144,7 +152,8 @@ const read = (folder, path, folders) => {
 /** The bytes of a text to write over a file still holding what `hash` says it held. */
 const writtenBytes = (text, hash) => {
   if (typeof text !== 'string') throw new Refusal(400, 'invalid_text');
-  if (typeof hash !== 'string' || !/^[0-9a-f]{64}$/.test(hash)) throw new Refusal(400, 'invalid_hash');
+  if (typeof hash !== 'string' || !/^[0-9a-f]{64}$/.test(hash))
+    throw new Refusal(400, 'invalid_hash');
   const bytes = Buffer.from(text, 'utf8');
   if (bytes.length > EDITED) throw new Refusal(413, 'too_large');
   return bytes;
@@ -166,7 +175,12 @@ const written = ({ folder, path, text, hash }, folders) => {
     throw denied(error);
   }
   const now = statSync(real);
-  return { path: relative(base, real), size: now.size, modified: now.mtime.toISOString(), hash: hashOf(bytes) };
+  return {
+    path: relative(base, real),
+    size: now.size,
+    modified: now.mtime.toISOString(),
+    hash: hashOf(bytes),
+  };
 };
 
 /** The one range of bytes a player asks for, of a file this large; none for the whole file. */
@@ -278,7 +292,8 @@ const renamed = ({ folder, path, to }, folders) => {
 };
 
 const removed = ({ folder, paths }, folders) => {
-  if (!Array.isArray(paths) || !paths.length || paths.length > REMOVED) throw new Refusal(400, 'invalid_paths');
+  if (!Array.isArray(paths) || !paths.length || paths.length > REMOVED)
+    throw new Refusal(400, 'invalid_paths');
   const base = baseOf(folder, folders);
   const spots = paths.map((path) => spotted(base, path));
   for (const { at } of spots) missing(at);
@@ -354,7 +369,8 @@ const stated = (folder, path, folders) => {
 };
 
 const whole = (value, most) => {
-  if (!Number.isInteger(value) || value < 0 || value > most) throw new Refusal(400, 'invalid_value');
+  if (!Number.isInteger(value) || value < 0 || value > most)
+    throw new Refusal(400, 'invalid_value');
   return value;
 };
 
@@ -387,14 +403,19 @@ const answered = async (request, path, address, bodyOf, folders, response) => {
   const folder = address.searchParams.get('folder');
   const asked = address.searchParams.get('path');
   if (request.method === 'GET' && path === '/ponistra/files') return listed(folder, asked, folders);
-  if (request.method === 'GET' && path === '/ponistra/files/read') return read(folder, asked, folders);
-  if (request.method === 'GET' && path === '/ponistra/files/stat') return stated(folder, asked, folders);
+  if (request.method === 'GET' && path === '/ponistra/files/read')
+    return read(folder, asked, folders);
+  if (request.method === 'GET' && path === '/ponistra/files/stat')
+    return stated(folder, asked, folders);
   if (request.method === 'GET' && path === '/ponistra/files/raw') {
     sent(request, folder, asked, folders, response);
     return null;
   }
-  if (request.method === 'POST' && path === '/ponistra/files/write') return written(await bodyOf(request, WRITE_BODY), folders);
-  if (request.method === 'POST' && path === '/ponistra/files/put') return put(request, address, folders);
-  if (request.method === 'POST' && CHANGES[path]) return CHANGES[path](await bodyOf(request, CHANGE_BODY), folders);
+  if (request.method === 'POST' && path === '/ponistra/files/write')
+    return written(await bodyOf(request, WRITE_BODY), folders);
+  if (request.method === 'POST' && path === '/ponistra/files/put')
+    return put(request, address, folders);
+  if (request.method === 'POST' && CHANGES[path])
+    return CHANGES[path](await bodyOf(request, CHANGE_BODY), folders);
   throw new Refusal(404, 'not_found');
 };

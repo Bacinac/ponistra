@@ -13,13 +13,18 @@ const ANSWER = /^[\x21-\x7e]{1,4096}$/;
     it starts would pass them on, and a `docker compose` run in it would take them over a project's
     own .env. */
 export const childEnv = (without = []) =>
-  Object.fromEntries(Object.entries(process.env).filter(([name]) => !name.startsWith('PONISTRA_') && !without.includes(name)));
+  Object.fromEntries(
+    Object.entries(process.env).filter(
+      ([name]) => !name.startsWith('PONISTRA_') && !without.includes(name),
+    ),
+  );
 
 /** A shape of an engine's answer this service does not know, said aloud by the field it read. */
 export class Unread extends Error {}
 
 /** Why a read failed, as the limits carry it: `unread: <field>` for a shape not known. */
-export const unreadReason = (error) => (error instanceof Unread ? `unread: ${error.message}` : error.message);
+export const unreadReason = (error) =>
+  error instanceof Unread ? `unread: ${error.message}` : error.message;
 
 /** The engine's limits read by `read`, which resolves with its windows; one that fails is logged
     under the engine's title and carried as the error. */
@@ -39,7 +44,11 @@ export const installer = (title, command, args, { installed, env }) => {
   let installing = null;
   return () =>
     (installing ??= new Promise((resolve, reject) => {
-      const child = spawn(command, args, { cwd: homedir(), env: env(), stdio: ['ignore', 'ignore', 'pipe'] });
+      const child = spawn(command, args, {
+        cwd: homedir(),
+        env: env(),
+        stdio: ['ignore', 'ignore', 'pipe'],
+      });
       let said = '';
       child.stderr.setEncoding('utf8');
       child.stderr.on('data', (part) => {
@@ -76,7 +85,11 @@ export class CliSignIn {
   /** Starts the login; resolves with the address it says, refused `not_started` without one. */
   start(command, args) {
     this.own?.child.kill('SIGTERM');
-    const child = spawn(command, args, { cwd: homedir(), env: childEnv(), stdio: ['pipe', 'pipe', 'pipe'] });
+    const child = spawn(command, args, {
+      cwd: homedir(),
+      env: childEnv(),
+      stdio: ['pipe', 'pipe', 'pipe'],
+    });
     child.stdin.on('error', () => {});
     const own = { child, said: '', heard: null };
     own.done = new Promise((resolve, reject) => {
@@ -86,7 +99,9 @@ export class CliSignIn {
         if (this.own === own) this.own = null;
         if (code === 0) resolve();
         else {
-          console.error(`${this.title} did not sign in (${code}): ${own.said.trim().split('\n').at(-1) ?? ''}`);
+          console.error(
+            `${this.title} did not sign in (${code}): ${own.said.trim().split('\n').at(-1) ?? ''}`,
+          );
           reject(refused('not_signed_in'));
         }
       });
@@ -127,7 +142,8 @@ export class CliSignIn {
       return own.done;
     }
     const askedAgain = new Promise((_, reject) => {
-      own.heard = () => setTimeout(() => reject(refused('invalid_address')), askedAgainAfter).unref();
+      own.heard = () =>
+        setTimeout(() => reject(refused('invalid_address')), askedAgainAfter).unref();
     });
     own.child.stdin.write(`${given}\n`);
     try {

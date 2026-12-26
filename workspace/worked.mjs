@@ -30,7 +30,18 @@
 // the spend reads as what each commit cost.
 
 import { execFileSync } from 'node:child_process';
-import { closeSync, existsSync, openSync, readdirSync, readFileSync, readSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import {
+  closeSync,
+  existsSync,
+  openSync,
+  readdirSync,
+  readFileSync,
+  readSync,
+  renameSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { ENGINES } from './engines.mjs';
@@ -69,7 +80,8 @@ const projectsOf = (root) => {
     if (!namespace.startsWith(`${own}-`)) return '';
     const rest = namespace.slice(own.length + 1);
     const found = names.filter(([, kept]) => rest === kept || rest.startsWith(`${kept}-`));
-    if (found.length) return found.reduce((one, other) => (other[1].length > one[1].length ? other : one))[0];
+    if (found.length)
+      return found.reduce((one, other) => (other[1].length > one[1].length ? other : one))[0];
     // A folder gone since keeps the name its chats ran under, up to the first dash.
     return rest.split('-').find(Boolean) ?? '';
   };
@@ -89,7 +101,8 @@ const momentOf = (entry) => {
   return Number.isNaN(moment) ? null : moment;
 };
 
-export const bucketOf = (context) => (context < 1024 ? 0 : Math.min(BUCKETS - 1, 1 + Math.floor(4 * Math.log2(context / 1024))));
+export const bucketOf = (context) =>
+  context < 1024 ? 0 : Math.min(BUCKETS - 1, 1 + Math.floor(4 * Math.log2(context / 1024)));
 
 // A prompt the chat's owner typed, not a tool's result, a notice or the summary of a compaction.
 const prompted = (entry) =>
@@ -97,7 +110,10 @@ const prompted = (entry) =>
   entry.origin?.kind === 'human' &&
   !entry.isMeta &&
   !entry.isCompactSummary &&
-  !(Array.isArray(entry.message?.content) && entry.message.content.some((block) => block?.type === 'tool_result'));
+  !(
+    Array.isArray(entry.message?.content) &&
+    entry.message.content.some((block) => block?.type === 'tool_result')
+  );
 
 // What one reading of a transcript found: its moments, the tokens of each answer by hour and
 // model with the contexts they read, the owner's prompts by hour, the context of the first answer
@@ -111,7 +127,8 @@ const finding = (last, start) => {
   const take = (entry) => {
     const moment = momentOf(entry);
     if (moment !== null) moments.push(moment);
-    if (entry.type === 'custom-title' && entry.customTitle) found.custom = String(entry.customTitle);
+    if (entry.type === 'custom-title' && entry.customTitle)
+      found.custom = String(entry.customTitle);
     if (entry.type === 'ai-title' && entry.aiTitle) found.made = String(entry.aiTitle);
     if (moment !== null && prompted(entry)) {
       const hour = Math.floor(moment / HOUR) * HOUR;
@@ -123,7 +140,16 @@ const finding = (last, start) => {
     if (moment === null || typeof model !== 'string' || model.startsWith('<')) return;
     const hour = Math.floor(moment / HOUR) * HOUR;
     const key = `${hour} ${model}`;
-    const each = spent.get(key) ?? { hour, model, turns: 0, input: 0, output: 0, cache_read: 0, cache_write: 0, contexts: {} };
+    const each = spent.get(key) ?? {
+      hour,
+      model,
+      turns: 0,
+      input: 0,
+      output: 0,
+      cache_read: 0,
+      cache_write: 0,
+      contexts: {},
+    };
     const input = usage.input_tokens ?? 0;
     const read = usage.cache_read_input_tokens ?? 0;
     const written = usage.cache_creation_input_tokens ?? 0;
@@ -172,11 +198,15 @@ export const readFrom = async (file, from, size, last = null, reading = null) =>
       const got = readSync(descriptor, chunk, 0, chunk.length, at);
       if (!got) break;
       at += got;
-      const buffer = carried.length ? Buffer.concat([carried, chunk.subarray(0, got)]) : chunk.subarray(0, got);
+      const buffer = carried.length
+        ? Buffer.concat([carried, chunk.subarray(0, got)])
+        : chunk.subarray(0, got);
       let start = 0;
       for (let end = buffer.indexOf(10, start); end !== -1; end = buffer.indexOf(10, start)) {
         const line = buffer.subarray(start, end);
-        if (reading ? line.includes('"token_count"') : line.includes(STAMP) || line.includes(TITLED)) {
+        if (
+          reading ? line.includes('"token_count"') : line.includes(STAMP) || line.includes(TITLED)
+        ) {
           const entry = parsedOf(line);
           if (entry) take(entry);
         }
@@ -201,11 +231,26 @@ export const commitsOf = (root, since = {}) => {
     const path = join(root, folder.name);
     let listed;
     try {
-      if (execFileSync('git', ['-C', path, 'rev-parse', '--show-toplevel'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim() !== path) continue;
+      if (
+        execFileSync('git', ['-C', path, 'rev-parse', '--show-toplevel'], {
+          encoding: 'utf8',
+          stdio: ['ignore', 'pipe', 'ignore'],
+        }).trim() !== path
+      )
+        continue;
       const after = since[folder.name];
       listed = execFileSync(
         'git',
-        ['-C', path, 'log', '--first-parent', `--max-count=${COMMITS}`, '--format=%H%x09%ct%x09%s', ...(after ? [`--since=@${Math.floor(after / 1000) + 1}`] : []), 'HEAD'],
+        [
+          '-C',
+          path,
+          'log',
+          '--first-parent',
+          `--max-count=${COMMITS}`,
+          '--format=%H%x09%ct%x09%s',
+          ...(after ? [`--since=@${Math.floor(after / 1000) + 1}`] : []),
+          'HEAD',
+        ],
         { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024, stdio: ['ignore', 'pipe', 'ignore'] },
       );
     } catch {
@@ -214,7 +259,12 @@ export const commitsOf = (root, since = {}) => {
     for (const line of listed.split('\n').reverse()) {
       const [hash, at, ...subject] = line.split('\t');
       if (!/^[0-9a-f]{40}$/.test(hash ?? '')) continue;
-      found.push({ project: folder.name, hash, at: Number(at) * 1000, subject: subject.join('\t').slice(0, 200) });
+      found.push({
+        project: folder.name,
+        hash,
+        at: Number(at) * 1000,
+        subject: subject.join('\t').slice(0, 200),
+      });
     }
   }
   return found;
@@ -229,7 +279,8 @@ const told = async (method, payload) => {
     },
     body: payload === undefined ? undefined : JSON.stringify(payload),
   });
-  if (!answer.ok) throw new Error(`PONISTRA refused the time worked: ${answer.status} ${await answer.text()}`);
+  if (!answer.ok)
+    throw new Error(`PONISTRA refused the time worked: ${answer.status} ${await answer.text()}`);
   return method === 'GET' ? answer.json() : null;
 };
 
@@ -251,7 +302,8 @@ const transcriptsIn = (folder, only = null) => {
     }
     for (const name of names) {
       const agent = name.match(AGENT)?.[1];
-      if (agent) found.push({ session: `${chat}-${agent}`, chat, file: join(agents, name), own: false });
+      if (agent)
+        found.push({ session: `${chat}-${agent}`, chat, file: join(agents, name), own: false });
     }
   }
   return found;
@@ -284,7 +336,9 @@ const nativeTokens = async (session, meter) => {
     const from = files.read <= size ? files.read : 0;
     let tokens = from ? meter.tokens : null;
     const reading = {
-      take: (event) => { tokens = kind.tokenLog.tokens(event) ?? tokens; },
+      take: (event) => {
+        tokens = kind.tokenLog.tokens(event) ?? tokens;
+      },
       result: () => ({}),
     };
     if (size > from) files.read = (await readFrom(file, from, size, null, reading)).read;
@@ -297,7 +351,10 @@ const nativeTokens = async (session, meter) => {
   for (const item of transcriptsIn(directory, session)) {
     const size = statSync(item.file).size;
     const previous = files[item.session];
-    const totals = previous && previous.read <= size ? previous : { read: 0, input: 0, cached: 0, output: 0, counted: false };
+    const totals =
+      previous && previous.read <= size
+        ? previous
+        : { read: 0, input: 0, cached: 0, output: 0, counted: false };
     if (size === totals.read) continue;
     const { read, spent, last } = await readFrom(item.file, totals.read, size, totals.last);
     for (const each of spent) {
@@ -323,22 +380,25 @@ export const measureFavorite = (session, changed) => {
   const meter = meters.get(session);
   if (!meter) return;
   const pending = measuring.get(session) ?? Promise.resolve();
-  const next = pending.then(async () => {
-    const before = JSON.stringify(meter);
-    try {
-      meter.tokens = await nativeTokens(session, meter);
-      delete meter.error;
-    } catch (error) {
-      meter.error = true;
-      console.error(`the token count for ${session} could not be read`, error);
-    }
-    if (before !== JSON.stringify(meter)) {
-      saveMeters();
-      changed();
-    }
-  }).catch((error) => console.error(`the token count for ${session} could not be stored`, error)).finally(() => {
-    if (measuring.get(session) === next) measuring.delete(session);
-  });
+  const next = pending
+    .then(async () => {
+      const before = JSON.stringify(meter);
+      try {
+        meter.tokens = await nativeTokens(session, meter);
+        delete meter.error;
+      } catch (error) {
+        meter.error = true;
+        console.error(`the token count for ${session} could not be read`, error);
+      }
+      if (before !== JSON.stringify(meter)) {
+        saveMeters();
+        changed();
+      }
+    })
+    .catch((error) => console.error(`the token count for ${session} could not be stored`, error))
+    .finally(() => {
+      if (measuring.get(session) === next) measuring.delete(session);
+    });
   measuring.set(session, next);
   return next;
 };
@@ -362,9 +422,17 @@ export const favoriteUsage = () => {
     const { project, favorite, role, tokens } = meter;
     if (!projects.has(project)) projects.set(project, new Map());
     const groups = projects.get(project);
-    if (!groups.has(favorite.id)) groups.set(favorite.id, {
-      favorite, sessions: 0, missing: 0, changed: 0, coordinator: null, worker: null, total: 0, ...emptyTokens(),
-    });
+    if (!groups.has(favorite.id))
+      groups.set(favorite.id, {
+        favorite,
+        sessions: 0,
+        missing: 0,
+        changed: 0,
+        coordinator: null,
+        worker: null,
+        total: 0,
+        ...emptyTokens(),
+      });
     const usage = groups.get(favorite.id);
     usage.sessions++;
     if (meter.changed) usage.changed++;
@@ -397,7 +465,9 @@ export const measure = async (kept, marks = null, roundOf = () => '', nameOf = (
   const send = async () => {
     const sending = batch.splice(0);
     await told('POST', { transcripts: sending });
-    if (marks) for (const each of sending) marks.set(`${each.namespace}/${each.session}`, { read: each.read, last: each.last });
+    if (marks)
+      for (const each of sending)
+        marks.set(`${each.namespace}/${each.session}`, { read: each.read, last: each.last });
   };
   for (const space of spacesIn(kept)) {
     // Another name of a folder holds the same transcripts.
@@ -464,7 +534,11 @@ export const removed = (kept, marks, after, archived, held, now = Date.now()) =>
       }
       const at = since.get(id) ?? stat.mtimeMs;
       const wait = since.has(id) ? after * DAY : Math.max(after * DAY, STARTING);
-      if (now - Math.max(at, stat.mtimeMs) < wait || marks.get(`${space.name}/${id}`)?.read !== stat.size) continue;
+      if (
+        now - Math.max(at, stat.mtimeMs) < wait ||
+        marks.get(`${space.name}/${id}`)?.read !== stat.size
+      )
+        continue;
       rmSync(file, { force: true });
       rmSync(join(kept, space.name, id), { recursive: true, force: true });
       gone.push(`${space.name}/${id}`);
@@ -486,15 +560,31 @@ export const followWork = (chats) => {
       const asking = passes % ASKED_EVERY === 0;
       passes += 1;
       const held = asking ? await told('GET') : null;
-      const marked = held && new Map(Object.entries(held.read).map(([key, read]) => [key, { read, last: held.last[key] ?? null }]));
+      const marked =
+        held &&
+        new Map(
+          Object.entries(held.read).map(([key, read]) => [
+            key,
+            { read, last: held.last[key] ?? null },
+          ]),
+        );
       marks ??= marked;
       const { archived, held: running, rounds, names } = chats();
-      await measure(KEPT, marks, (chat) => rounds.get(chat) ?? '', (chat) => names.get(chat) ?? '');
+      await measure(
+        KEPT,
+        marks,
+        (chat) => rounds.get(chat) ?? '',
+        (chat) => names.get(chat) ?? '',
+      );
       if (held) {
         const commits = commitsOf(process.env.PONISTRA_ROOT, held.commits);
-        for (let at = 0; at < commits.length; at += COMMITS) await told('POST', { transcripts: [], commits: commits.slice(at, at + COMMITS) });
+        for (let at = 0; at < commits.length; at += COMMITS)
+          await told('POST', { transcripts: [], commits: commits.slice(at, at + COMMITS) });
         const gone = removed(KEPT, marked, held.removal, archived, running);
-        if (gone.length) console.log(`removed the transcripts of ${gone.length} archived chats: ${gone.join(', ')}`);
+        if (gone.length)
+          console.log(
+            `removed the transcripts of ${gone.length} archived chats: ${gone.join(', ')}`,
+          );
       }
     } catch (error) {
       console.error('the time worked was not measured', error);
@@ -524,19 +614,26 @@ const midnight = (day) => {
         .formatToParts(moment)
         .map(({ type, value }) => [type, Number(value)]),
     );
-    return Date.UTC(part.year, part.month - 1, part.day, part.hour, part.minute, part.second) - moment;
+    return (
+      Date.UTC(part.year, part.month - 1, part.day, part.hour, part.minute, part.second) - moment
+    );
   };
   return new Date(wall - offset(wall - offset(wall)));
 };
 
 const clockified = async (env, map, before) => {
-  const key = readFileSync(env, 'utf8').match(/^CLOCKIFY_API_KEY=(.+)$/m)?.[1].trim();
+  const key = readFileSync(env, 'utf8')
+    .match(/^CLOCKIFY_API_KEY=(.+)$/m)?.[1]
+    .trim();
   if (!key) throw new Error(`no CLOCKIFY_API_KEY in ${env}`);
   if (!/^\d{4}-\d{2}-\d{2}$/.test(before)) throw new Error(`not a day: ${before}`);
-  const projects = new Map(Object.entries(JSON.parse(readFileSync(map, 'utf8'))).map(([name, id]) => [id, name]));
+  const projects = new Map(
+    Object.entries(JSON.parse(readFileSync(map, 'utf8'))).map(([name, id]) => [id, name]),
+  );
   const asked = async (path) => {
     const answer = await fetch(`${CLOCKIFY}${path}`, { headers: { 'x-api-key': key } });
-    if (!answer.ok) throw new Error(`Clockify refused ${path}: ${answer.status} ${await answer.text()}`);
+    if (!answer.ok)
+      throw new Error(`Clockify refused ${path}: ${answer.status} ${await answer.text()}`);
     return answer.json();
   };
   const user = await asked('/user');
@@ -552,7 +649,8 @@ const clockified = async (env, map, before) => {
   const transcripts = [];
   for (const entry of entries) {
     const { start, end: ended } = entry.timeInterval ?? {};
-    if (!projects.has(entry.projectId) || !start || !ended || Date.parse(start) >= Date.parse(end)) continue;
+    if (!projects.has(entry.projectId) || !start || !ended || Date.parse(start) >= Date.parse(end))
+      continue;
     // The entries the time sheets wrote name the folders they counted after a dash.
     const named = (entry.description ?? '').split(' — ')[1]?.split('/')[0]?.trim();
     transcripts.push({
@@ -563,7 +661,8 @@ const clockified = async (env, map, before) => {
       stretches: [[Date.parse(start), Date.parse(ended)]],
     });
   }
-  for (let at = 0; at < transcripts.length; at += SENT) await told('POST', { transcripts: transcripts.slice(at, at + SENT) });
+  for (let at = 0; at < transcripts.length; at += SENT)
+    await told('POST', { transcripts: transcripts.slice(at, at + SENT) });
   return transcripts.length;
 };
 

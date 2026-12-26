@@ -22,7 +22,10 @@ const ADDRESS = /https:\/\/accounts\.google\.com\/\S+/;
 
 const installed = () => (existsSync(BINARY) ? 'installed' : undefined);
 
-const install = installer('Antigravity CLI', 'sh', ['-c', `curl -fsSL ${INSTALLER} | bash`], { installed, env: childEnv });
+const install = installer('Antigravity CLI', 'sh', ['-c', `curl -fsSL ${INSTALLER} | bash`], {
+  installed,
+  env: childEnv,
+});
 
 const connect = () => {
   if (!installed()) throw refused('not_installed');
@@ -57,7 +60,11 @@ const windowOf = (bucket) => {
     group of models (Gemini) gives the session and the week, as Claude's plan does; every other
     group is one row under its name, at the fuller of its windows, as Claude's per-model limit is. */
 const limits = limitsRead('Antigravity', async () => {
-  const { stdout } = await promisify(execFile)(BINARY, ['usage', '--json'], { cwd: homedir(), env: childEnv(), timeout: USAGE_WITHIN });
+  const { stdout } = await promisify(execFile)(BINARY, ['usage', '--json'], {
+    cwd: homedir(),
+    env: childEnv(),
+    timeout: USAGE_WITHIN,
+  });
   const said = JSON.parse(stdout);
   if (said?.status !== 'SUCCESS') throw new Unread(`status ${said?.status}`);
   const groups = said.command?.data?.groups;
@@ -66,8 +73,12 @@ const limits = limitsRead('Antigravity', async () => {
     if (typeof group?.name !== 'string' || !Array.isArray(group.buckets)) throw new Unread('group');
     // A window no model of its group has used yet has no reset_time: nothing to show until it is used.
     const read = group.buckets.map(windowOf).filter((window) => window.used);
-    const at = (window) => ({ percent: window.percent, resets: new Date(window.resets).toISOString() });
-    if (index === 0) return read.map((window) => ({ kind: window.kind, name: null, ...at(window) }));
+    const at = (window) => ({
+      percent: window.percent,
+      resets: new Date(window.resets).toISOString(),
+    });
+    if (index === 0)
+      return read.map((window) => ({ kind: window.kind, name: null, ...at(window) }));
     if (!read.length) return [];
     const fullest = read.reduce((most, window) => (window.percent > most.percent ? window : most));
     return [{ kind: 'model', name: group.name.replace(/ models$/i, ''), ...at(fullest) }];

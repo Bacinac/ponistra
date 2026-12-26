@@ -27,7 +27,9 @@ export const hostOf = (root) => {
       load: loadavg()[0],
       cpus: cpus().length,
       memory: { total: memory.get('MemTotal'), available: memory.get('MemAvailable') },
-      swap: memory.get('SwapTotal') ? { total: memory.get('SwapTotal'), free: memory.get('SwapFree') } : null,
+      swap: memory.get('SwapTotal')
+        ? { total: memory.get('SwapTotal'), free: memory.get('SwapFree') }
+        : null,
       disk: { total: disk.blocks * disk.bsize, free: disk.bavail * disk.bsize },
       error: null,
     };

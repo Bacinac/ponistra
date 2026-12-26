@@ -11,7 +11,20 @@ import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { contentOf, Engine, effortIn, effortsIn, modelIn, modelsIn, reasonOf } from './acp.mjs';
-import { accountOf, accountsOf, activated, activeAccount, add, addingOf, cancelled, finish, limitsOf, pinned, removed, unpinned } from './accounts.mjs';
+import {
+  accountOf,
+  accountsOf,
+  activated,
+  activeAccount,
+  add,
+  addingOf,
+  cancelled,
+  finish,
+  limitsOf,
+  pinned,
+  removed,
+  unpinned,
+} from './accounts.mjs';
 import { accountMoved, claude } from './chats.mjs';
 import { ENGINES, STANDARD } from './engines.mjs';
 import { favoriteRole, measureFavorite } from './worked.mjs';
@@ -111,7 +124,9 @@ class Chat {
     const sample = this.timing.get(id);
     if (!sample) return;
     sample.delivered = true;
-    console.log(`${this.engine} command ${sample.command} ${route} after ${Math.round(performance.now() - sample.start)} ms`);
+    console.log(
+      `${this.engine} command ${sample.command} ${route} after ${Math.round(performance.now() - sample.start)} ms`,
+    );
   }
 
   waits(asked, reply) {
@@ -196,7 +211,14 @@ const runningOn = (chat) => connections.get(chat.engine)?.engine ?? null;
 const kept = () =>
   writeJson(
     HOSTED,
-    [...hosted.values()].map(({ session, folder, model, effort, mark, engine }) => ({ session, folder, model, effort, mark, engine })),
+    [...hosted.values()].map(({ session, folder, model, effort, mark, engine }) => ({
+      session,
+      folder,
+      model,
+      effort,
+      mark,
+      engine,
+    })),
   );
 
 const MARK = /^[A-Za-z0-9_-]{43}$/;
@@ -206,7 +228,8 @@ const marked = () => randomBytes(32).toString('base64url');
 // over stdio through mcp-stdio.mjs, which every ACP agent must take.
 export const serversFor = (engine, mark) => {
   const server = readJson(AGENT_CONFIG)?.mcpServers?.[SERVER];
-  if (typeof server?.url !== 'string' || typeof server.headers?.Authorization !== 'string') return [];
+  if (typeof server?.url !== 'string' || typeof server.headers?.Authorization !== 'string')
+    return [];
   const headers = { Authorization: server.headers.Authorization, [MARK_HEADER]: mark };
   if (!engine.mcpServes('http'))
     return [
@@ -220,11 +243,19 @@ export const serversFor = (engine, mark) => {
         ],
       },
     ];
-  return [{ type: 'http', name: SERVER, url: server.url, headers: Object.entries(headers).map(([name, value]) => ({ name, value })) }];
+  return [
+    {
+      type: 'http',
+      name: SERVER,
+      url: server.url,
+      headers: Object.entries(headers).map(([name, value]) => ({ name, value })),
+    },
+  ];
 };
 
 /** The chat run here that bears this mark, as Ponistra's tools name their caller. */
-export const markedChat = (mark) => (MARK.test(mark ?? '') ? ([...hosted.values()].find((chat) => chat.mark === mark) ?? null) : null);
+export const markedChat = (mark) =>
+  MARK.test(mark ?? '') ? ([...hosted.values()].find((chat) => chat.mark === mark) ?? null) : null;
 
 const heard = (chat, event, message = null) => {
   if (runningOn(chat)?.serves('heard')) return;
@@ -246,12 +277,20 @@ const forget = (session) => {
 const updated = ({ sessionId, update }) => {
   const chat = hosted.get(sessionId);
   const record = chat?.record ?? loading.get(sessionId);
-  if (update?.sessionUpdate === 'config_option_update' && Array.isArray(update.configOptions) && chat) {
+  if (
+    update?.sessionUpdate === 'config_option_update' &&
+    Array.isArray(update.configOptions) &&
+    chat
+  ) {
     chat.configOptions = update.configOptions;
     if (chat.record) chat.record.model = modelIn(update.configOptions) ?? chat.record.model;
   }
-  const text = update?.sessionUpdate === 'agent_message_chunk' && update.content?.type === 'text' && typeof update.content.text === 'string'
-    ? update.content.text : '';
+  const text =
+    update?.sessionUpdate === 'agent_message_chunk' &&
+    update.content?.type === 'text' &&
+    typeof update.content.text === 'string'
+      ? update.content.text
+      : '';
   const starting = chat && text.trim() && !record?.partial?.text.trim();
   record?.heard(update);
   if (chat?.answering && chat.writing === null) {
@@ -261,7 +300,9 @@ const updated = ({ sessionId, update }) => {
   if (chat?.timing.size && text.trim()) {
     for (const [id, sample] of chat.timing) {
       if (!sample.delivered) continue;
-      console.log(`${chat.engine} command ${sample.command} next assistant text after ${Math.round(performance.now() - sample.start)} ms`);
+      console.log(
+        `${chat.engine} command ${sample.command} next assistant text after ${Math.round(performance.now() - sample.start)} ms`,
+      );
       chat.timing.delete(id);
     }
   }
@@ -310,10 +351,16 @@ const permission = ({ sessionId, toolCall, options }, signal) => {
       const option = kinds.map((kind) => options.find((each) => each.kind === kind)).find(Boolean);
       if (!option) throw new Refusal(409, 'not_offered');
       chat.answered();
-      resolve({ outcome: { outcome: 'selected', optionId: option.optionId }, ...(!yes && words && { _meta: { ponistra: { message: words } } }) });
+      resolve({
+        outcome: { outcome: 'selected', optionId: option.optionId },
+        ...(!yes && words && { _meta: { ponistra: { message: words } } }),
+      });
     };
     const cancel = () => resolve({ outcome: { outcome: 'cancelled' } });
-    chat.waits({ waitingFor: toolCall?.title ?? toolCall?.name ?? 'tool', questions: null }, { answer, cancel });
+    chat.waits(
+      { waitingFor: toolCall?.title ?? toolCall?.name ?? 'tool', questions: null },
+      { answer, cancel },
+    );
     signal.addEventListener('abort', () => {
       if (chat.reply?.answer !== answer) return;
       chat.answered();
@@ -327,13 +374,23 @@ const permission = ({ sessionId, toolCall, options }, signal) => {
 // engines send them in `_meta` or as an enum.
 const questionOf = (field) => {
   const own = field?._meta?.ponistra;
-  const listed = field?.oneOf ?? field?.items?.anyOf ?? field?.items?.oneOf ?? (field?.enum ?? field?.items?.enum ?? []).map((value) => ({ const: value }));
+  const listed =
+    field?.oneOf ??
+    field?.items?.anyOf ??
+    field?.items?.oneOf ??
+    (field?.enum ?? field?.items?.enum ?? []).map((value) => ({ const: value }));
   return {
     question: String(field?.description ?? field?.title ?? ''),
     header: String(field?.title ?? ''),
     options: Array.isArray(own?.options)
-      ? own.options.map(({ label, description }) => ({ label: String(label ?? ''), description: String(description ?? '') }))
-      : listed.map((each) => ({ label: String(each?.const ?? ''), description: String(each?.title ?? '') })),
+      ? own.options.map(({ label, description }) => ({
+          label: String(label ?? ''),
+          description: String(description ?? ''),
+        }))
+      : listed.map((each) => ({
+          label: String(each?.const ?? ''),
+          description: String(each?.title ?? ''),
+        })),
     multiSelect: own?.multiSelect === true || field?.type === 'array',
   };
 };
@@ -344,12 +401,17 @@ const elicitation = ({ mode, sessionId, message, requestedSchema }, signal) => {
   if (mode !== 'form' || !chat) return { action: 'decline' };
   const fields = Object.entries(requestedSchema?.properties ?? {});
   const required = Array.isArray(requestedSchema?.required) ? requestedSchema.required : [];
-  const questions = fields.map(([key, field]) => ({ ...questionOf(field), optional: !required.includes(key) }));
+  const questions = fields.map(([key, field]) => ({
+    ...questionOf(field),
+    optional: !required.includes(key),
+  }));
   return new Promise((resolve) => {
     const answer = (yes, answers) => {
       if (!answers) throw new Refusal(409, 'questions');
-      const givenTo = ({ question }) => (typeof answers[question] === 'string' ? answers[question].trim() : '');
-      if (questions.some((asked) => !asked.optional && !givenTo(asked))) throw new Refusal(400, 'invalid_text');
+      const givenTo = ({ question }) =>
+        typeof answers[question] === 'string' ? answers[question].trim() : '';
+      if (questions.some((asked) => !asked.optional && !givenTo(asked)))
+        throw new Refusal(400, 'invalid_text');
       chat.answered();
       resolve({
         action: 'accept',
@@ -381,7 +443,8 @@ const steer = (chat, engine, prompt, messageId) => {
   const entry = { prompt, messageId, sending: true };
   chat.held.push(entry);
   const delivery = turn.delivery.then(async () => {
-    if (!chat.held.includes(entry) || hosted.get(chat.session) !== chat) throw new Refusal(409, 'cancelled');
+    if (!chat.held.includes(entry) || hosted.get(chat.session) !== chat)
+      throw new Refusal(409, 'cancelled');
     if (turn !== chat.turn || chat.held[0] !== entry) {
       entry.sending = false;
       return;
@@ -391,7 +454,9 @@ const steer = (chat, engine, prompt, messageId) => {
         if (!chat.held.includes(entry)) throw new Refusal(409, 'cancelled');
         entry.sending = false;
         if (turn === chat.turn) {
-          console.log(`${chat.engine} chat ${chat.session} refused a message in its running turn, which is stopped to deliver it`);
+          console.log(
+            `${chat.engine} chat ${chat.session} refused a message in its running turn, which is stopped to deliver it`,
+          );
           interrupt(chat.session);
         }
       } else {
@@ -410,7 +475,8 @@ const steer = (chat, engine, prompt, messageId) => {
 const received = (chat, prompt, messageId) => {
   if (![...chat.queued.values()].includes(messageId)) return;
   const text = prompt.find((block) => block.type === 'text')?.text;
-  if (text) remember(chat.session, { ...workingState(chat.session), latest_request: text.slice(0, 2048) });
+  if (text)
+    remember(chat.session, { ...workingState(chat.session), latest_request: text.slice(0, 2048) });
 };
 
 // A message the chat takes in, and the reason its turn ended, null for one held until the turn
@@ -438,17 +504,20 @@ const sent = (chat, prompt, messageId) => {
       return turn?.delivery;
     })
     .then((answer) => {
-      if (answer?._meta?.ponistra?.limited === true) chat.limited = { at: new Date().toISOString(), account: accountOf(chat.session) };
+      if (answer?._meta?.ponistra?.limited === true)
+        chat.limited = { at: new Date().toISOString(), account: accountOf(chat.session) };
       chat.record?.ended(answer?.stopReason);
       if (answer?.stopReason === 'end_turn' && chat.prompts === 1 && !chat.held.length) {
-        if (chat.answer && chat.writing === null) remember(chat.session, { ...workingState(chat.session), latest_answer: chat.answer });
+        if (chat.answer && chat.writing === null)
+          remember(chat.session, { ...workingState(chat.session), latest_answer: chat.answer });
         heard(chat, 'stop');
       }
       return answer?.stopReason ?? null;
     })
     .catch((error) => {
       chat.record?.ended('error');
-      if (reasonOf(error) !== 'ended') console.error(`the chat ${chat.session} did not take a message`, error);
+      if (reasonOf(error) !== 'ended')
+        console.error(`the chat ${chat.session} did not take a message`, error);
       return 'error';
     })
     .finally(() => {
@@ -468,12 +537,15 @@ const sent = (chat, prompt, messageId) => {
 const adopted = (session, folder, model, configOptions, mark, engine, record, effort = null) => {
   const role = favoriteRole(session);
   if (role) {
-    if (record && modelIn(configOptions) !== role.model) throw new Refusal(409, 'model_unconfirmed');
-    if (role.effort && effortIn(configOptions) !== role.effort) throw new Refusal(409, 'effort_unconfirmed');
+    if (record && modelIn(configOptions) !== role.model)
+      throw new Refusal(409, 'model_unconfirmed');
+    if (role.effort && effortIn(configOptions) !== role.effort)
+      throw new Refusal(409, 'effort_unconfirmed');
     model = role.model;
     effort = role.effort;
   }
-  const chat = hosted.get(session) ?? new Chat(session, folder, model, configOptions, mark, engine, record);
+  const chat =
+    hosted.get(session) ?? new Chat(session, folder, model, configOptions, mark, engine, record);
   if (effort !== null) chat.effort = effort;
   if (record) record.model = modelIn(configOptions) ?? model ?? record.model;
   if (configOptions) learned(engine, configOptions);
@@ -485,17 +557,26 @@ const adopted = (session, folder, model, configOptions, mark, engine, record, ef
 
 // A chat started again on its engine: Claude's taken over from where it runs idle, a recorded
 // one told anew, so that its record holds what was said wherever it went on.
-const restarted = async (name, session, folder, { model = null, effort = null, takeOver = true, mark }) => {
+const restarted = async (
+  name,
+  session,
+  folder,
+  { model = null, effort = null, takeOver = true, mark },
+) => {
   const kind = kindOf(name);
   const engine = await engineOf(kind.name);
   const role = favoriteRole(session);
   const options = {
-    model: role?.model ?? model, mode: kind.mode,
+    model: role?.model ?? model,
+    mode: kind.mode,
     effort: role ? role.effort : effortFor(kind.name, effort),
     mcpServers: serversFor(engine, mark),
   };
   if (!recorded(kind.name) || engine.capabilities?.loadSession !== true)
-    return { answer: await engine.resumeSession(session, folder, { ...options, takeOver }), record: recorded(kind.name) ? new Record(kind.name, folder, session) : null };
+    return {
+      answer: await engine.resumeSession(session, folder, { ...options, takeOver }),
+      record: recorded(kind.name) ? new Record(kind.name, folder, session) : null,
+    };
   const record = new Record(kind.name, folder, session);
   record.reloading();
   loading.set(session, record);
@@ -512,7 +593,8 @@ const restarted = async (name, session, folder, { model = null, effort = null, t
 };
 
 /** The engine a chat of the folder was begun on, by where its words are kept. */
-export const engineFound = (folder, session) => hosted.get(session)?.engine ?? recordFound(folder, session)?.engine ?? STANDARD;
+export const engineFound = (folder, session) =>
+  hosted.get(session)?.engine ?? recordFound(folder, session)?.engine ?? STANDARD;
 
 /** The chat run here, resumed when it is not running and taken over from elsewhere when it runs
     idle there; null while it works elsewhere. */
@@ -558,45 +640,88 @@ const withContext = (chat, text, images, context) => {
     they chose or else on the engine's own. Claude takes the session asked for; another engine
     names its own, which the chat returned bears. A chat of Claude's begun for an account is kept
     to it. */
-export const begun = async (session, folder, text, images = [], model = null, name = STANDARD, account = null, beforePrompt = null, failed = null, effort = undefined, inherited = null) => {
+export const begun = async (
+  session,
+  folder,
+  text,
+  images = [],
+  model = null,
+  name = STANDARD,
+  account = null,
+  beforePrompt = null,
+  failed = null,
+  effort = undefined,
+  inherited = null,
+) => {
   if (!SESSION.test(session)) throw new Refusal(400, 'invalid_session');
   const kind = kindOf(name);
   if (model !== null && !offered(kind.name, model)) throw new Refusal(400, 'invalid_model');
   if (account !== null && kind.name !== STANDARD) throw new Refusal(400, 'invalid_account');
   if (model === null && kind.name === STANDARD) model = defaultsOf().chat;
   const engine = await engineOf(kind.name);
-  const context = await contextFor(folder, kind.name, inherited ? inherited.latest_request || inherited.goal : text);
+  const context = await contextFor(
+    folder,
+    kind.name,
+    inherited ? inherited.latest_request || inherited.goal : text,
+  );
   const mark = marked();
   let answer;
   try {
     if (account !== null) pinned(session, account);
-    answer = await engine.newSession(folder, { sessionId: session, model, mode: kind.mode, effort: effort === undefined ? effortFor(kind.name) : effort, mcpServers: serversFor(engine, mark) });
+    answer = await engine.newSession(folder, {
+      sessionId: session,
+      model,
+      mode: kind.mode,
+      effort: effort === undefined ? effortFor(kind.name) : effort,
+      mcpServers: serversFor(engine, mark),
+    });
   } catch (error) {
     unpinned(session);
     throw refusalOf(error);
   }
   const named = answer.sessionId;
-  if (typeof named !== 'string' || !SESSION.test(named) || (!recorded(kind.name) && named !== session))
+  if (
+    typeof named !== 'string' ||
+    !SESSION.test(named) ||
+    (!recorded(kind.name) && named !== session)
+  )
     throw new Error(`the engine ${kind.name} named the chat ${session} ${named}`);
-  const wrongModel = recorded(kind.name) && model !== null && modelIn(answer.configOptions) !== model;
+  const wrongModel =
+    recorded(kind.name) && model !== null && modelIn(answer.configOptions) !== model;
   const wrongEffort = effort != null && effortIn(answer.configOptions) !== effort;
   if (wrongModel || wrongEffort) {
-    if (engine.sessionServes('close')) await engine.close(named).catch((error) => console.error(`the refused chat ${named} did not close`, error));
+    if (engine.sessionServes('close'))
+      await engine
+        .close(named)
+        .catch((error) => console.error(`the refused chat ${named} did not close`, error));
     unpinned(session);
     throw new Refusal(409, wrongModel ? 'model_unconfirmed' : 'effort_unconfirmed');
   }
   const record = recorded(kind.name) ? new Record(kind.name, folder, named) : null;
-  const chat = adopted(named, folder, model, answer.configOptions, mark, kind.name, record, effort ?? null);
+  const chat = adopted(
+    named,
+    folder,
+    model,
+    answer.configOptions,
+    mark,
+    kind.name,
+    record,
+    effort ?? null,
+  );
   try {
     beforePrompt?.(chat);
     remember(named, inherited ?? { ...workingState(named), goal: text.slice(0, 2048) });
     const turn = sent(chat, withContext(chat, text, images, context), randomUUID());
-    if (failed) void turn.then((reason) => {
-      if (reason === 'error') failed(chat);
-    });
+    if (failed)
+      void turn.then((reason) => {
+        if (reason === 'error') failed(chat);
+      });
   } catch (error) {
     forget(named);
-    if (engine.sessionServes('close')) await engine.close(named).catch((failure) => console.error(`the failed chat ${named} did not close`, failure));
+    if (engine.sessionServes('close'))
+      await engine
+        .close(named)
+        .catch((failure) => console.error(`the failed chat ${named} did not close`, failure));
     throw error;
   }
   return chat;
@@ -616,7 +741,8 @@ export const keptTo = (chat, account) => {
 /** What the owner says to the chat: an answer to what it waits on, or a message it reads next,
     which the command that carried it may withdraw until the chat takes it in. */
 export const say = (chat, text, images = [], command = null, context = '') => {
-  if (chat.asked && !chat.turn && (command !== null || chat.asked.questions)) interrupt(chat.session);
+  if (chat.asked && !chat.turn && (command !== null || chat.asked.questions))
+    interrupt(chat.session);
   if (command === null && chat.asked && !chat.asked.questions && text) {
     chat.reply.answer(false, null, text);
     if (images.length) sent(chat, contentOf(null, images), randomUUID());
@@ -628,7 +754,8 @@ export const say = (chat, text, images = [], command = null, context = '') => {
     chat.queued.set(command, messageId);
     if (chat.answering) chat.timing.set(messageId, { command, start: performance.now() });
   }
-  if (command !== null && chat.turn && chat.writing === null) return steer(chat, runningOn(chat), prompt, messageId);
+  if (command !== null && chat.turn && chat.writing === null)
+    return steer(chat, runningOn(chat), prompt, messageId);
   sent(chat, prompt, messageId);
 };
 
@@ -652,7 +779,8 @@ export const withdraw = async (session, command) => {
   if (!messageId) throw new Refusal(409, 'already_read');
   const held = chat.held.findIndex((each) => each.messageId === messageId);
   if (held >= 0 && !chat.held[held].sending) chat.held.splice(held, 1);
-  else if (!(await runningOn(chat)?.withdraw(session, messageId))) throw new Refusal(409, 'already_read');
+  else if (!(await runningOn(chat)?.withdraw(session, messageId)))
+    throw new Refusal(409, 'already_read');
   chat.queued.delete(command);
   chat.timing.delete(messageId);
   changed();
@@ -670,7 +798,9 @@ export const rename = (chat, title) => {
   chat.record?.titled(title);
   const engine = runningOn(chat);
   if (!engine?.sessionServes('title')) return Promise.resolve();
-  return engine.setTitle(chat.session, title).catch((error) => console.error(`the chat ${chat.session} was not renamed`, error));
+  return engine
+    .setTitle(chat.session, title)
+    .catch((error) => console.error(`the chat ${chat.session} was not renamed`, error));
 };
 
 /** Stops what the chat run here is doing; a message it holds unread starts its next turn, else it
@@ -700,7 +830,10 @@ const learned = (name, configOptions) => {
   const now = found.map((model) => ({
     ...model,
     standard: model.value === standard,
-    efforts: model.value === current ? effortsIn(configOptions) : (before.find(({ value }) => value === model.value)?.efforts ?? []),
+    efforts:
+      model.value === current
+        ? effortsIn(configOptions)
+        : (before.find(({ value }) => value === model.value)?.efforts ?? []),
   }));
   if (JSON.stringify(now) === JSON.stringify(before)) return;
   models.set(name, now);
@@ -712,35 +845,51 @@ const learned = (name, configOptions) => {
 export const modelsOf = () => {
   const { efforts } = defaultsOf();
   return [...ENGINES.keys()].flatMap((name) =>
-    (models.get(name) ?? []).map((model) => ({ engine: name, ...model, efforts: model.efforts ?? [], effort: efforts[effortKey(name, model.value)] ?? null })),
+    (models.get(name) ?? []).map((model) => ({
+      engine: name,
+      ...model,
+      efforts: model.efforts ?? [],
+      effort: efforts[effortKey(name, model.value)] ?? null,
+    })),
   );
 };
 
 const effortKey = (engine, model) => `${engine}/${model}`;
 
-const standardOf = (name) => (models.get(name) ?? []).find((model) => model.standard)?.value ?? null;
+const standardOf = (name) =>
+  (models.get(name) ?? []).find((model) => model.standard)?.value ?? null;
 
 const effortOffered = (name, model, effort) =>
-  (models.get(name) ?? []).find(({ value }) => value === model)?.efforts?.some(({ value }) => value === effort) ?? false;
+  (models.get(name) ?? [])
+    .find(({ value }) => value === model)
+    ?.efforts?.some(({ value }) => value === effort) ?? false;
 
 /** The effort a session on the engine thinks at on a model: the one its owner chose for the chat
     where that model offers it, else the owner's default for the model, else the engine's own. */
-const effortFor = (name, chosen = null) => (model) => {
-  const on = model ?? standardOf(name);
-  if (on === null) return null;
-  if (chosen && effortOffered(name, on, chosen)) return chosen;
-  return defaultsOf().efforts[effortKey(name, on)] ?? null;
-};
+const effortFor =
+  (name, chosen = null) =>
+  (model) => {
+    const on = model ?? standardOf(name);
+    if (on === null) return null;
+    if (chosen && effortOffered(name, on, chosen)) return chosen;
+    return defaultsOf().efforts[effortKey(name, on)] ?? null;
+  };
 
 /** The models Claude's chats and rounds' coordinators start on unless chosen, null for Claude
     Code's own. */
 export const defaultsOf = () => {
   const kept = readJson(DEFAULTS) ?? {};
   const efforts = Object.fromEntries(
-    Object.entries(kept.efforts && typeof kept.efforts === 'object' ? kept.efforts : {}).filter(([, level]) => typeof level === 'string'),
+    Object.entries(kept.efforts && typeof kept.efforts === 'object' ? kept.efforts : {}).filter(
+      ([, level]) => typeof level === 'string',
+    ),
   );
-  const roles = Object.fromEntries(ROLES.map((role) => [role, typeof kept[role] === 'string' ? kept[role] : null]));
-  const saved = Array.isArray(kept.favorites) ? { favorites: kept.favorites, projectFavorites: kept.projectFavorites ?? {} } : {};
+  const roles = Object.fromEntries(
+    ROLES.map((role) => [role, typeof kept[role] === 'string' ? kept[role] : null]),
+  );
+  const saved = Array.isArray(kept.favorites)
+    ? { favorites: kept.favorites, projectFavorites: kept.projectFavorites ?? {} }
+    : {};
   return { ...roles, efforts, ...saved };
 };
 
@@ -750,7 +899,8 @@ export const defaultsChosen = (given, saved = {}) => {
   for (const role of ROLES) {
     if (!(role in (given ?? {}))) continue;
     const model = given[role];
-    if (model !== null && (typeof model !== 'string' || !offered(STANDARD, model))) throw new Refusal(400, 'invalid_model');
+    if (model !== null && (typeof model !== 'string' || !offered(STANDARD, model)))
+      throw new Refusal(400, 'invalid_model');
     chosen[role] = model;
   }
   // The effort each model thinks at unless a chat's owner chose one, by `<engine>/<model>`; null
@@ -758,7 +908,12 @@ export const defaultsChosen = (given, saved = {}) => {
   for (const [key, level] of Object.entries(given?.efforts ?? {})) {
     const at = key.indexOf('/');
     const name = key.slice(0, at);
-    if (at < 1 || !ENGINES.has(name) || (level !== null && (typeof level !== 'string' || !effortOffered(name, key.slice(at + 1), level))))
+    if (
+      at < 1 ||
+      !ENGINES.has(name) ||
+      (level !== null &&
+        (typeof level !== 'string' || !effortOffered(name, key.slice(at + 1), level)))
+    )
       throw new Refusal(400, 'invalid_effort');
     if (level === null) delete chosen.efforts[key];
     else chosen.efforts[key] = level;
@@ -773,28 +928,34 @@ const offered = (name, model) => (models.get(name) ?? []).some(({ value }) => va
 export const choose = (chat, model, selected = null) => {
   if (!offered(chat.engine, model)) throw new Refusal(400, 'invalid_model');
   const engine = runningOn(chat);
-  return engine
-    .setModel(chat.session, model, chat.configOptions)
-    .then(async (answer) => {
-      if (chat.record && modelIn(answer?.configOptions) !== model) throw new Refusal(409, 'model_unconfirmed');
-      chat.model = model;
-      chat.configOptions = answer?.configOptions ?? chat.configOptions;
-      if (chat.record) chat.record.model = model;
-      kept();
-      changed();
-      // The new model thinks at the effort chosen for the chat where it offers it, else at its own
-      // default, as it would have started.
-      const effort = effortFor(chat.engine, chat.effort)(model);
-      if (effort && effortIn(chat.configOptions) !== effort && effortsIn(chat.configOptions).some(({ value }) => value === effort))
-        chat.configOptions = (await engine.setEffort(chat.session, effort, chat.configOptions))?.configOptions ?? chat.configOptions;
-      selected?.();
-      changed();
-    });
+  return engine.setModel(chat.session, model, chat.configOptions).then(async (answer) => {
+    if (chat.record && modelIn(answer?.configOptions) !== model)
+      throw new Refusal(409, 'model_unconfirmed');
+    chat.model = model;
+    chat.configOptions = answer?.configOptions ?? chat.configOptions;
+    if (chat.record) chat.record.model = model;
+    kept();
+    changed();
+    // The new model thinks at the effort chosen for the chat where it offers it, else at its own
+    // default, as it would have started.
+    const effort = effortFor(chat.engine, chat.effort)(model);
+    if (
+      effort &&
+      effortIn(chat.configOptions) !== effort &&
+      effortsIn(chat.configOptions).some(({ value }) => value === effort)
+    )
+      chat.configOptions =
+        (await engine.setEffort(chat.session, effort, chat.configOptions))?.configOptions ??
+        chat.configOptions;
+    selected?.();
+    changed();
+  });
 };
 
 /** The effort the chat thinks at from its next answer on, of those its model offers. */
 export const effortChosen = (chat, effort) => {
-  if (!effortsIn(chat.configOptions).some(({ value }) => value === effort)) throw new Refusal(400, 'invalid_effort');
+  if (!effortsIn(chat.configOptions).some(({ value }) => value === effort))
+    throw new Refusal(400, 'invalid_effort');
   return runningOn(chat)
     .setEffort(chat.session, effort, chat.configOptions)
     .then((answer) => {
@@ -820,7 +981,9 @@ export const requestedOf = (session) => hosted.get(session)?.model ?? null;
 export const chosenOf = (session) => {
   const chat = hosted.get(session);
   if (!chat?.model) return null;
-  return (models.get(chat.engine) ?? []).find(({ value }) => value === chat.model)?.resolved ?? null;
+  return (
+    (models.get(chat.engine) ?? []).find(({ value }) => value === chat.model)?.resolved ?? null
+  );
 };
 
 /** Ends the chat wherever it runs, here or elsewhere. */
@@ -848,17 +1011,19 @@ export const speaking = (session) => hosted.get(session)?.record?.partial ?? nul
     the register learns only once the process has registered and read the message, and the account
     that turn runs on, null at rest. */
 export const hostedChats = () =>
-  [...hosted.values()].map(({ session, folder, asked, answering, model, engine, account, configOptions, spoken }) => ({
-    session,
-    spoken,
-    folder,
-    asked,
-    answering,
-    model,
-    effort: effortIn(configOptions),
-    engine,
-    account: answering ? account : null,
-  }));
+  [...hosted.values()].map(
+    ({ session, folder, asked, answering, model, engine, account, configOptions, spoken }) => ({
+      session,
+      spoken,
+      folder,
+      asked,
+      answering,
+      model,
+      effort: effortIn(configOptions),
+      engine,
+      account: answering ? account : null,
+    }),
+  );
 
 // What is known of each engine: whether it is in the home and signed in, to which plan, its plan's
 // limits as last measured {windows, credits, error, at}, a sign-in under way {url, finishing} and
@@ -867,7 +1032,15 @@ const states = new Map();
 let measuredAt = 0;
 let measuring = null;
 
-const stateOf = (name) => states.get(name) ?? { installed: false, signedIn: null, plan: null, usage: null, signing: null, refused: null };
+const stateOf = (name) =>
+  states.get(name) ?? {
+    installed: false,
+    signedIn: null,
+    plan: null,
+    usage: null,
+    signing: null,
+    refused: null,
+  };
 
 const stated = (name, given) => {
   const before = JSON.stringify(stateOf(name));
@@ -878,11 +1051,22 @@ const stated = (name, given) => {
 
 const usageFrom = (before, found) =>
   found.error
-    ? { windows: before?.windows ?? [], credits: before?.credits ?? null, error: found.error, at: before?.at ?? null }
-    : { windows: found.windows, credits: found.credits, error: null, at: found.at ?? new Date().toISOString() };
+    ? {
+        windows: before?.windows ?? [],
+        credits: before?.credits ?? null,
+        error: found.error,
+        at: before?.at ?? null,
+      }
+    : {
+        windows: found.windows,
+        credits: found.credits,
+        error: null,
+        at: found.at ?? new Date().toISOString(),
+      };
 
 // Whether one of the plan's own windows is full, not a model's.
-const full = (usage) => (usage?.windows ?? []).some((window) => window.name == null && window.percent >= 100);
+const full = (usage) =>
+  (usage?.windows ?? []).some((window) => window.name == null && window.percent >= 100);
 
 /** Whether the engine cannot take a turn, as far as is known: signed out, or one of its plan's
     own windows full. */
@@ -1003,7 +1187,8 @@ const modelsAsked = async (name) => {
   }
 };
 
-const signedOut = (error) => reasonOf(error) === 'not_signed_in' || error?.message === 'not_signed_in';
+const signedOut = (error) =>
+  reasonOf(error) === 'not_signed_in' || error?.message === 'not_signed_in';
 
 const measureOther = async (kind) => {
   if (!kind.installed()) {
@@ -1038,7 +1223,10 @@ const measureOther = async (kind) => {
 
 const measure = async () => {
   measuredAt = Date.now();
-  await Promise.all([measureClaude(), ...[...ENGINES.values()].filter(({ name }) => name !== STANDARD).map(measureOther)]);
+  await Promise.all([
+    measureClaude(),
+    ...[...ENGINES.values()].filter(({ name }) => name !== STANDARD).map(measureOther),
+  ]);
 };
 
 /** Measures the engines once, and says so; a measure already running is the one awaited. */
@@ -1089,18 +1277,40 @@ export const resumed = (onChange, allowed = () => true) => {
   connectionOf(STANDARD);
   const before = readJson(HOSTED) ?? [];
   const starting = before.flatMap(({ session, folder, model, effort, mark: was, engine }) => {
-    if (typeof session !== 'string' || !SESSION.test(session) || typeof folder !== 'string' || !existsSync(folder)) return [];
+    if (
+      typeof session !== 'string' ||
+      !SESSION.test(session) ||
+      typeof folder !== 'string' ||
+      !existsSync(folder)
+    )
+      return [];
     const name = engine ?? STANDARD;
     const chosen = typeof model === 'string' ? model : null;
     const thinking = typeof effort === 'string' ? effort : null;
     const mark = MARK.test(was ?? '') ? was : marked();
-    const restart = restarted(name, session, folder, { model: chosen, effort: thinking, takeOver: false, mark })
+    const restart = restarted(name, session, folder, {
+      model: chosen,
+      effort: thinking,
+      takeOver: false,
+      mark,
+    })
       .then(({ answer, record }) => {
-        if (record && chosen && modelIn(answer?.configOptions) !== chosen) throw new Refusal(409, 'model_unconfirmed');
-        return adopted(session, folder, chosen, answer?.configOptions, mark, name, record, thinking);
+        if (record && chosen && modelIn(answer?.configOptions) !== chosen)
+          throw new Refusal(409, 'model_unconfirmed');
+        return adopted(
+          session,
+          folder,
+          chosen,
+          answer?.configOptions,
+          mark,
+          name,
+          record,
+          thinking,
+        );
       })
       .catch((error) => {
-        if (reasonOf(error) !== 'running_elsewhere') console.error(`the chat ${session} was not started again`, error);
+        if (reasonOf(error) !== 'running_elsewhere')
+          console.error(`the chat ${session} was not started again`, error);
         return null;
       })
       .finally(() => taking.delete(session));

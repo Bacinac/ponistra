@@ -68,7 +68,8 @@ export class RpcError extends Error {
 /** A refusal whose reason Ponistra knows by name (`not_ended`, `working_elsewhere`, …). */
 export const refused = (reason) => new RpcError(CODES.refused, reason, { reason });
 
-export const reasonOf = (error) => (error instanceof RpcError ? (error.data?.reason ?? null) : null);
+export const reasonOf = (error) =>
+  error instanceof RpcError ? (error.data?.reason ?? null) : null;
 
 /** One side of a JSON-RPC connection: requests and notifications out, handlers for those in. An
     incoming request cancelled by `$/cancel_request` aborts its handler's signal and is answered as
@@ -139,7 +140,8 @@ export class Peer {
     if (message.method === undefined) {
       const waiting = this.settled(message.id);
       if (!waiting) return;
-      if (message.error) waiting.reject(new RpcError(message.error.code, message.error.message, message.error.data));
+      if (message.error)
+        waiting.reject(new RpcError(message.error.code, message.error.message, message.error.data));
       else waiting.resolve(message.result);
       return;
     }
@@ -148,16 +150,25 @@ export class Peer {
       if (!running) return;
       this.running.delete(message.params.requestId);
       running.abort();
-      this.send({ id: message.params.requestId, error: { code: CODES.cancelled, message: 'cancelled' } });
+      this.send({
+        id: message.params.requestId,
+        error: { code: CODES.cancelled, message: 'cancelled' },
+      });
       return;
     }
     const handler = this.handlers.get(message.method);
     if (message.id === undefined) {
-      if (handler) Promise.resolve().then(() => handler(message.params ?? {})).catch((error) => console.error(`${message.method} failed`, error));
+      if (handler)
+        Promise.resolve()
+          .then(() => handler(message.params ?? {}))
+          .catch((error) => console.error(`${message.method} failed`, error));
       return;
     }
     if (!handler) {
-      this.send({ id: message.id, error: { code: CODES.methodNotFound, message: `${message.method} is not served here` } });
+      this.send({
+        id: message.id,
+        error: { code: CODES.methodNotFound, message: `${message.method} is not served here` },
+      });
       return;
     }
     const running = new AbortController();
@@ -171,7 +182,11 @@ export class Peer {
           return {
             error:
               error instanceof RpcError
-                ? { code: error.code, message: error.message, ...(error.data !== undefined && { data: error.data }) }
+                ? {
+                    code: error.code,
+                    message: error.message,
+                    ...(error.data !== undefined && { data: error.data }),
+                  }
                 : { code: CODES.internal, message: 'failed' },
           };
         },
@@ -186,7 +201,8 @@ export class Peer {
   ended() {
     if (this.closed) return;
     this.closed = true;
-    for (const id of [...this.waiting.keys()]) this.settled(id).reject(new RpcError(CODES.internal, 'closed'));
+    for (const id of [...this.waiting.keys()])
+      this.settled(id).reject(new RpcError(CODES.internal, 'closed'));
     for (const running of this.running.values()) running.abort();
     this.running.clear();
   }
@@ -223,14 +239,21 @@ export const contentOf = (text, images = []) => [
 
 // The engine's option of a category of ACP's (`model`, `mode`).
 const optionOf = (configOptions, category) =>
-  (configOptions ?? []).find((option) => option?.category === category && option.type === 'select') ?? null;
+  (configOptions ?? []).find(
+    (option) => option?.category === category && option.type === 'select',
+  ) ?? null;
 
 /** The models a session's options offer, as Ponistra lists them, the current one `standard`. */
 export const modelsIn = (configOptions) => {
   const option = optionOf(configOptions, 'model');
   return (option?.options ?? [])
     .filter(({ value }) => typeof value === 'string' && value)
-    .map(({ value, name }) => ({ value, name: String(name ?? value), resolved: value, standard: value === option.currentValue }));
+    .map(({ value, name }) => ({
+      value,
+      name: String(name ?? value),
+      resolved: value,
+      standard: value === option.currentValue,
+    }));
 };
 
 /** The model a session's options say it runs on. */
@@ -264,7 +287,9 @@ export const effortIn = (configOptions) => {
 
 // ACP's refusal of an engine not signed in carries no reason of Ponistra's.
 const signedOut = (error) =>
-  error instanceof RpcError && error.code === CODES.refused && error.data?.reason === undefined ? refused('not_signed_in') : error;
+  error instanceof RpcError && error.code === CODES.refused && error.data?.reason === undefined
+    ? refused('not_signed_in')
+    : error;
 
 /** An engine as Ponistra speaks to it, the client's side of the contract. What the engine asks of
     the owner and tells of a session comes to the handlers given: `permission(params, signal)` and
@@ -284,10 +309,18 @@ export class Engine {
   async initialize() {
     const answer = await this.peer.request(METHODS.initialize, {
       protocolVersion: PROTOCOL_VERSION,
-      clientCapabilities: { fs: { readTextFile: false, writeTextFile: false }, terminal: false, elicitation: { form: {} } },
+      clientCapabilities: {
+        fs: { readTextFile: false, writeTextFile: false },
+        terminal: false,
+        elicitation: { form: {} },
+      },
       clientInfo: { name: 'ponistra', version: '1' },
     });
-    if (answer?.protocolVersion !== PROTOCOL_VERSION) throw new RpcError(CODES.invalidRequest, `protocol ${answer?.protocolVersion} is not ${PROTOCOL_VERSION}`);
+    if (answer?.protocolVersion !== PROTOCOL_VERSION)
+      throw new RpcError(
+        CODES.invalidRequest,
+        `protocol ${answer?.protocolVersion} is not ${PROTOCOL_VERSION}`,
+      );
     this.capabilities = answer.agentCapabilities ?? {};
     this.steering = answer._meta?.steering?.supported === true;
     this.info = answer.agentInfo ?? null;
@@ -315,16 +348,37 @@ export class Engine {
   }
 
   /** A new session, on the model and in the mode asked for; its options as they then stand. */
-  async newSession(cwd, { sessionId = null, model = null, mode = null, effort = null, mcpServers = [] } = {}) {
+  async newSession(
+    cwd,
+    { sessionId = null, model = null, mode = null, effort = null, mcpServers = [] } = {},
+  ) {
     const answer = await this.request(METHODS.newSession, {
       cwd,
       mcpServers,
-      _meta: { ponistra: { ...(sessionId && { sessionId }), ...(model && { model }), ...effortAsked(effort, model) } },
+      _meta: {
+        ponistra: {
+          ...(sessionId && { sessionId }),
+          ...(model && { model }),
+          ...effortAsked(effort, model),
+        },
+      },
     });
-    return { ...answer, configOptions: await this.configured(answer.sessionId, answer.configOptions, { model, mode }, effort) };
+    return {
+      ...answer,
+      configOptions: await this.configured(
+        answer.sessionId,
+        answer.configOptions,
+        { model, mode },
+        effort,
+      ),
+    };
   }
 
-  async resumeSession(sessionId, cwd, { model = null, mode = null, effort = null, takeOver = true, mcpServers = [] } = {}) {
+  async resumeSession(
+    sessionId,
+    cwd,
+    { model = null, mode = null, effort = null, takeOver = true, mcpServers = [] } = {},
+  ) {
     if (!this.sessionServes('resume')) throw refused('no_resume');
     const answer = await this.request(METHODS.resumeSession, {
       sessionId,
@@ -332,14 +386,34 @@ export class Engine {
       mcpServers,
       _meta: { ponistra: { takeOver, ...(model && { model }), ...effortAsked(effort, model) } },
     });
-    return { ...answer, configOptions: await this.configured(sessionId, answer?.configOptions, { model, mode }, effort) };
+    return {
+      ...answer,
+      configOptions: await this.configured(
+        sessionId,
+        answer?.configOptions,
+        { model, mode },
+        effort,
+      ),
+    };
   }
 
   /** A session started again with what was said in it told anew through `session/update`. */
-  async loadSession(sessionId, cwd, { model = null, mode = null, effort = null, mcpServers = [] } = {}) {
+  async loadSession(
+    sessionId,
+    cwd,
+    { model = null, mode = null, effort = null, mcpServers = [] } = {},
+  ) {
     if (this.capabilities?.loadSession !== true) throw refused('no_load');
     const answer = await this.request(METHODS.loadSession, { sessionId, cwd, mcpServers });
-    return { ...answer, configOptions: await this.configured(sessionId, answer?.configOptions, { model, mode }, effort) };
+    return {
+      ...answer,
+      configOptions: await this.configured(
+        sessionId,
+        answer?.configOptions,
+        { model, mode },
+        effort,
+      ),
+    };
   }
 
   // An engine that left the model or the mode asked for unset, or set its own anew on a resume, is
@@ -350,17 +424,23 @@ export class Engine {
     const set = async (category, value) => {
       const option = optionOf(options, category);
       if (value && option && option.currentValue !== value)
-        options = (await this.setConfigOption(sessionId, option.id, value))?.configOptions ?? options;
+        options =
+          (await this.setConfigOption(sessionId, option.id, value))?.configOptions ?? options;
     };
     for (const [category, value] of Object.entries(wanted)) await set(category, value);
     const level = typeof effort === 'function' ? effort(modelIn(options)) : effort;
-    if (level && effortsIn(options).some(({ value }) => value === level)) await set('thought_level', level);
+    if (level && effortsIn(options).some(({ value }) => value === level))
+      await set('thought_level', level);
     return options;
   }
 
   /** The session's effort, of those its model offers. */
   setEffort(sessionId, effort, configOptions = null) {
-    return this.setConfigOption(sessionId, optionOf(configOptions, 'thought_level')?.id ?? 'effort', effort);
+    return this.setConfigOption(
+      sessionId,
+      optionOf(configOptions, 'thought_level')?.id ?? 'effort',
+      effort,
+    );
   }
 
   setModel(sessionId, model, configOptions = null) {
@@ -373,12 +453,20 @@ export class Engine {
 
   /** A turn: resolves with ACP's stop reason once the engine ends it. */
   prompt(sessionId, prompt, messageId = null) {
-    return this.request(METHODS.prompt, { sessionId, prompt, ...(messageId && { _meta: { ponistra: { messageId } } }) });
+    return this.request(METHODS.prompt, {
+      sessionId,
+      prompt,
+      ...(messageId && { _meta: { ponistra: { messageId } } }),
+    });
   }
 
   // The adapter must never start a turn of its own. Only session/prompt tracks its end here.
   async steer(sessionId, prompt) {
-    const result = await this.request(METHODS.steer, { sessionId, prompt, _meta: { steering: { idleBehavior: 'promptRequired' } } });
+    const result = await this.request(METHODS.steer, {
+      sessionId,
+      prompt,
+      _meta: { steering: { idleBehavior: 'promptRequired' } },
+    });
     if (result?.outcome === 'injected') return true;
     if (result?.outcome === 'promptRequired') return false;
     throw new RpcError(CODES.internal, 'unknown steering outcome');

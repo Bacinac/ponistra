@@ -73,7 +73,8 @@ const started = (folder, cols, rows) => {
   child.onData((text) => {
     shell.written.push(text);
     shell.size += text.length;
-    while (shell.size > KEPT && shell.written.length > 1) shell.size -= shell.written.shift().length;
+    while (shell.size > KEPT && shell.written.length > 1)
+      shell.size -= shell.written.shift().length;
     sent(shell, text);
   });
   child.onExit(({ exitCode }) => {

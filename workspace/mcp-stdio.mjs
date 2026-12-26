@@ -29,7 +29,8 @@ const headers = () => ({
 });
 
 const answered = (message) => {
-  if (message?.id !== undefined && typeof message.result?.protocolVersion === 'string') version = message.result.protocolVersion;
+  if (message?.id !== undefined && typeof message.result?.protocolVersion === 'string')
+    version = message.result.protocolVersion;
   out(message);
 };
 
@@ -58,7 +59,11 @@ const streamed = async (body) => {
 };
 
 const sent = async (message) => {
-  const response = await fetch(URL_GIVEN, { method: 'POST', headers: headers(), body: JSON.stringify(message) });
+  const response = await fetch(URL_GIVEN, {
+    method: 'POST',
+    headers: headers(),
+    body: JSON.stringify(message),
+  });
   session = response.headers.get('mcp-session-id') ?? session;
   if (!response.ok) throw new Error(`Ponistra's MCP server answered ${response.status}`);
   const type = response.headers.get('content-type') ?? '';
@@ -71,7 +76,12 @@ const sent = async (message) => {
 
 const failed = (message, error) => {
   console.error(`mcp-stdio: ${message?.method ?? 'a message'} failed`, error);
-  if (message?.id !== undefined && message.method) out({ jsonrpc: '2.0', id: message.id, error: { code: UNREACHED, message: String(error?.message ?? error) } });
+  if (message?.id !== undefined && message.method)
+    out({
+      jsonrpc: '2.0',
+      id: message.id,
+      error: { code: UNREACHED, message: String(error?.message ?? error) },
+    });
 };
 
 const pending = new Set();

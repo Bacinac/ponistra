@@ -5,7 +5,10 @@ const RETIRED = '_archive';
 
 const repos = (directory) =>
   readdirSync(directory, { withFileTypes: true }).filter(
-    (each) => each.isDirectory() && !each.name.startsWith('.') && existsSync(join(directory, each.name, '.git')),
+    (each) =>
+      each.isDirectory() &&
+      !each.name.startsWith('.') &&
+      existsSync(join(directory, each.name, '.git')),
   );
 
 const grouped = (directory) =>

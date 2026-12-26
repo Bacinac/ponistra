@@ -22,7 +22,11 @@ const ASKED_WITHIN = 30 * 1000;
 const SIGN_IN_WITHIN = 15 * 60 * 1000;
 const IDLE = 60 * 1000;
 // Where Codex's login server takes the browser back, the only address the workspace calls for it.
-const CALLBACK = { hosts: new Set(['127.0.0.1', 'localhost']), port: '1455', path: '/auth/callback' };
+const CALLBACK = {
+  hosts: new Set(['127.0.0.1', 'localhost']),
+  port: '1455',
+  path: '/auth/callback',
+};
 const WINDOWS = { 300: 'session', 10080: 'week' };
 
 // The adapter would otherwise run the Codex release bundled with it, not the one start.sh updates.
@@ -32,7 +36,9 @@ const env = () => ({ ...childEnv(), CODEX_PATH: join(BIN, 'codex') });
 const installed = () => {
   try {
     if (!existsSync(join(BIN, 'codex-acp')) || !existsSync(join(BIN, 'codex'))) return undefined;
-    return JSON.parse(readFileSync(join(PREFIX, 'lib', 'node_modules', ADAPTER, 'package.json'), 'utf8')).version;
+    return JSON.parse(
+      readFileSync(join(PREFIX, 'lib', 'node_modules', ADAPTER, 'package.json'), 'utf8'),
+    ).version;
   } catch {
     return undefined;
   }
@@ -42,7 +48,15 @@ const installed = () => {
 const install = installer(
   'Codex',
   'npm',
-  ['install', '--global', '--prefix', PREFIX, '--no-audit', '--no-fund', ...PACKAGES.map((name) => `${name}@latest`)],
+  [
+    'install',
+    '--global',
+    '--prefix',
+    PREFIX,
+    '--no-audit',
+    '--no-fund',
+    ...PACKAGES.map((name) => `${name}@latest`),
+  ],
   { installed, env },
 );
 
@@ -58,7 +72,11 @@ let server = null;
 const serverOf = () => {
   if (server) return server;
   if (!installed()) throw refused('not_installed');
-  const child = spawn(join(BIN, 'codex'), ['app-server'], { cwd: homedir(), env: env(), stdio: ['pipe', 'pipe', 'ignore'] });
+  const child = spawn(join(BIN, 'codex'), ['app-server'], {
+    cwd: homedir(),
+    env: env(),
+    stdio: ['pipe', 'pipe', 'ignore'],
+  });
   child.stdin.on('error', () => {});
   for (const each of [child, child.stdin, child.stdout]) each.unref?.();
   const waiting = new Map();
@@ -85,7 +103,8 @@ const serverOf = () => {
     },
     rest() {
       clearTimeout(idle);
-      if (!waiting.size && !own.signing) idle = setTimeout(() => child.kill('SIGTERM'), IDLE).unref();
+      if (!waiting.size && !own.signing)
+        idle = setTimeout(() => child.kill('SIGTERM'), IDLE).unref();
     },
   };
   let rest = '';
@@ -110,7 +129,8 @@ const serverOf = () => {
       if (!asked) continue;
       waiting.delete(message.id);
       clearTimeout(asked.late);
-      if (message.error) asked.reject(refused(String(message.error.message ?? 'refused').slice(0, 60)));
+      if (message.error)
+        asked.reject(refused(String(message.error.message ?? 'refused').slice(0, 60)));
       else asked.resolve(message.result);
     }
   });
@@ -129,10 +149,12 @@ const serverOf = () => {
     ended();
   });
   server = own;
-  own.ready = own.ask('initialize', { clientInfo: { name: 'ponistra', title: 'Ponistra', version: '1' } }).then((answer) => {
-    child.stdin.write(`${JSON.stringify({ method: 'initialized' })}\n`);
-    return answer;
-  });
+  own.ready = own
+    .ask('initialize', { clientInfo: { name: 'ponistra', title: 'Ponistra', version: '1' } })
+    .then((answer) => {
+      child.stdin.write(`${JSON.stringify({ method: 'initialized' })}\n`);
+      return answer;
+    });
   return own;
 };
 
@@ -146,16 +168,26 @@ const asked = async (method, params = {}) => {
 const account = async () => {
   if (!installed()) return { installed: false, signedIn: false, plan: null };
   const answer = await asked('account/read', {});
-  return { installed: true, signedIn: Boolean(answer?.account), plan: typeof answer?.account?.planType === 'string' ? answer.account.planType : null };
+  return {
+    installed: true,
+    signedIn: Boolean(answer?.account),
+    plan: typeof answer?.account?.planType === 'string' ? answer.account.planType : null,
+  };
 };
 
 const windowOf = (given) => {
   if (given == null) return null;
   const kind = WINDOWS[given.windowDurationMins];
   if (!kind) throw new Unread(`windowDurationMins ${given.windowDurationMins}`);
-  if (typeof given.usedPercent !== 'number' || !Number.isFinite(given.usedPercent)) throw new Unread('usedPercent');
+  if (typeof given.usedPercent !== 'number' || !Number.isFinite(given.usedPercent))
+    throw new Unread('usedPercent');
   if (!Number.isFinite(given.resetsAt)) throw new Unread('resetsAt');
-  return { kind, name: null, percent: given.usedPercent, resets: new Date(Math.round(given.resetsAt / 60) * 60000).toISOString() };
+  return {
+    kind,
+    name: null,
+    percent: given.usedPercent,
+    resets: new Date(Math.round(given.resetsAt / 60) * 60000).toISOString(),
+  };
 };
 
 /** The plan's windows as Codex reads them, strictly: a shape not known is said aloud. */
@@ -172,7 +204,8 @@ const signIn = async () => {
   await own.ready;
   own.signing?.settle(false, 'replaced');
   const answer = await own.ask('account/login/start', { type: 'chatgpt' });
-  if (typeof answer?.authUrl !== 'string' || typeof answer.loginId !== 'string') throw refused('not_started');
+  if (typeof answer?.authUrl !== 'string' || typeof answer.loginId !== 'string')
+    throw refused('not_started');
   let settle;
   const done = new Promise((resolve, reject) => {
     const late = setTimeout(() => settle(false, 'timed_out'), SIGN_IN_WITHIN);
@@ -187,7 +220,11 @@ const signIn = async () => {
   done.catch(() => {});
   own.signing = { loginId: answer.loginId, settle, done };
   own.on('account/login/completed', ({ loginId, success, error }) => {
-    if (loginId === own.signing?.loginId) own.signing.settle(success === true, success ? null : String(error ?? 'refused').slice(0, 60));
+    if (loginId === own.signing?.loginId)
+      own.signing.settle(
+        success === true,
+        success ? null : String(error ?? 'refused').slice(0, 60),
+      );
   });
   return { url: answer.authUrl };
 };
@@ -200,11 +237,18 @@ const signedIn = async (address) => {
   } catch {
     throw refused('invalid_address');
   }
-  if (url.protocol !== 'http:' || !CALLBACK.hosts.has(url.hostname) || url.port !== CALLBACK.port || url.pathname !== CALLBACK.path)
+  if (
+    url.protocol !== 'http:' ||
+    !CALLBACK.hosts.has(url.hostname) ||
+    url.port !== CALLBACK.port ||
+    url.pathname !== CALLBACK.path
+  )
     throw refused('invalid_address');
   const signing = server?.signing;
   if (!signing) throw refused('not_signing_in');
-  const answer = await fetch(`http://127.0.0.1:${CALLBACK.port}${url.pathname}${url.search}`, { redirect: 'manual' }).catch(() => {
+  const answer = await fetch(`http://127.0.0.1:${CALLBACK.port}${url.pathname}${url.search}`, {
+    redirect: 'manual',
+  }).catch(() => {
     throw refused('not_signing_in');
   });
   // An address of another sign-in (`State mismatch`) is refused while the login keeps waiting for
@@ -235,7 +279,8 @@ const codexTokens = (entry) => {
   const usage = entry.payload.info?.total_token_usage;
   if (!usage) return null;
   const { input_tokens: input, cached_input_tokens: cached, output_tokens: output } = usage;
-  if (![input, cached, output].every((n) => Number.isSafeInteger(n) && n >= 0) || cached > input) return null;
+  if (![input, cached, output].every((n) => Number.isSafeInteger(n) && n >= 0) || cached > input)
+    return null;
   return { input, cached, output };
 };
 

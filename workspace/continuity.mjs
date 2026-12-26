@@ -5,13 +5,26 @@ import { join } from 'node:path';
 const directory = join(homedir(), '.claude', 'ponistra-state');
 export const MEMORY_PREFIX = 'Ponistra project memory for this task:\n';
 const file = (session) => join(directory, session + '.json');
-const empty = { goal: '', decisions: [], open_questions: [], facts: [], actions: [], next_action: '' };
+const empty = {
+  goal: '',
+  decisions: [],
+  open_questions: [],
+  facts: [],
+  actions: [],
+  next_action: '',
+};
 const short = (value) => typeof value === 'string' && value.length <= 2048;
 
 export const validState = (state) =>
-  state && typeof state === 'object' && !Array.isArray(state) && JSON.stringify(state).length <= 12000 &&
-  Object.entries(state).every(([key, value]) => Object.hasOwn(empty, key) &&
-    (Array.isArray(empty[key]) ? Array.isArray(value) && value.every(short) : short(value)));
+  state &&
+  typeof state === 'object' &&
+  !Array.isArray(state) &&
+  JSON.stringify(state).length <= 12000 &&
+  Object.entries(state).every(
+    ([key, value]) =>
+      Object.hasOwn(empty, key) &&
+      (Array.isArray(empty[key]) ? Array.isArray(value) && value.every(short) : short(value)),
+  );
 
 export const stateOf = (session) => {
   try {
@@ -34,7 +47,8 @@ export const handoffState = (text) => {
   if (!text) return null;
   try {
     const state = JSON.parse(text.trim().replace(/^```(?:json)?\s*|\s*```$/g, ''));
-    if (validState(state) && Object.keys(empty).every((key) => Object.hasOwn(state, key))) return state;
+    if (validState(state) && Object.keys(empty).every((key) => Object.hasOwn(state, key)))
+      return state;
   } catch {
     // An engine can still give a prose handoff. Keep its words as such.
   }
@@ -42,10 +56,14 @@ export const handoffState = (text) => {
 };
 
 export const supplement = async (folder, engine, query) => {
-  if (!query || (!process.env.PONISTRA_PUBLIC_URL && !process.env.PONISTRA_WORKSPACE_TOKEN)) return '';
+  if (!query || (!process.env.PONISTRA_PUBLIC_URL && !process.env.PONISTRA_WORKSPACE_TOKEN))
+    return '';
   const answer = await fetch(new URL('/api/workspace/context', process.env.PONISTRA_PUBLIC_URL), {
     method: 'POST',
-    headers: { authorization: 'Bearer ' + process.env.PONISTRA_WORKSPACE_TOKEN, 'content-type': 'application/json' },
+    headers: {
+      authorization: 'Bearer ' + process.env.PONISTRA_WORKSPACE_TOKEN,
+      'content-type': 'application/json',
+    },
     body: JSON.stringify({ folder, engine, query: query.slice(0, 2048) }),
     signal: AbortSignal.timeout(3000),
   });

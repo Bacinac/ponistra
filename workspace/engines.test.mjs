@@ -5,7 +5,15 @@
 // what they were told. Run: node --test workspace/
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, before, test } from 'node:test';
@@ -18,9 +26,28 @@ const BIN = join(HOME, '.local/bin');
 const ADAPTER = join(HOME, '.local/lib/node_modules/@agentclientprotocol/codex-acp');
 const SIGNED = join(HOME, 'signed');
 const SESSIONS = join(HOME, '.claude', 'sessions');
-for (const folder of [FOLDER, LOG, BIN, ADAPTER, SESSIONS, join(HOME, '.local/share/claude/versions')]) mkdirSync(folder, { recursive: true });
+for (const folder of [
+  FOLDER,
+  LOG,
+  BIN,
+  ADAPTER,
+  SESSIONS,
+  join(HOME, '.local/share/claude/versions'),
+])
+  mkdirSync(folder, { recursive: true });
 writeFileSync(join(ADAPTER, 'package.json'), JSON.stringify({ version: '2.16.1' }));
-writeFileSync(join(HOME, '.claude.json'), JSON.stringify({ mcpServers: { ponistra: { type: 'http', url: 'https://ponistra.example/api/mcp', headers: { Authorization: 'Bearer owner' } } } }));
+writeFileSync(
+  join(HOME, '.claude.json'),
+  JSON.stringify({
+    mcpServers: {
+      ponistra: {
+        type: 'http',
+        url: 'https://ponistra.example/api/mcp',
+        headers: { Authorization: 'Bearer owner' },
+      },
+    },
+  }),
+);
 
 // Claude Code only as far as measuring it goes: it is the engine the service starts with.
 const CLAUDE = join(HOME, '.local/share/claude/versions/9.9.9');
@@ -212,7 +239,10 @@ process.stdin.on('data', (part) => {
 
 const told = () =>
   existsSync(join(LOG, 'codex-acp.jsonl'))
-    ? readFileSync(join(LOG, 'codex-acp.jsonl'), 'utf8').split('\n').slice(0, -1).map((line) => JSON.parse(line))
+    ? readFileSync(join(LOG, 'codex-acp.jsonl'), 'utf8')
+        .split('\n')
+        .slice(0, -1)
+        .map((line) => JSON.parse(line))
     : [];
 
 const until = async (what, within = 5000) => {
@@ -259,16 +289,31 @@ test('favorite usage counts each Claude answer and its agents once, even across 
   const directory = join(HOME, '.claude/projects', namespace);
   const agents = join(directory, session, 'subagents');
   mkdirSync(agents, { recursive: true });
-  const reply = (id) => JSON.stringify({
-    type: 'assistant', timestamp: new Date().toISOString(),
-    message: { id, model: role.model, usage: { input_tokens: 40, cache_creation_input_tokens: 10, cache_read_input_tokens: 20, output_tokens: 4 } },
-  }) + '\n';
+  const reply = (id) =>
+    JSON.stringify({
+      type: 'assistant',
+      timestamp: new Date().toISOString(),
+      message: {
+        id,
+        model: role.model,
+        usage: {
+          input_tokens: 40,
+          cache_creation_input_tokens: 10,
+          cache_read_input_tokens: 20,
+          output_tokens: 4,
+        },
+      },
+    }) + '\n';
   const file = join(directory, session + '.jsonl');
   writeFileSync(file, reply('one') + reply('one'));
   writeFileSync(join(agents, 'agent-123.jsonl'), reply('nested'));
   const check = () => meter.measureFavorite(session, () => {});
   await check();
-  const totals = (source) => source.favoriteUsage().get(FOLDER).find((row) => row.favorite.id === favorite.id);
+  const totals = (source) =>
+    source
+      .favoriteUsage()
+      .get(FOLDER)
+      .find((row) => row.favorite.id === favorite.id);
   assert.equal(totals(meter).total, 148);
   writeFileSync(file, reply('one') + reply('two'), { flag: 'a' });
   await check();
@@ -291,21 +336,37 @@ test('an engine not signed in is said so, and refuses a chat by name', async () 
   assert.equal(codex.installed, true);
   assert.equal(codex.signedIn, false);
   assert.equal(chats.enginesOf().find(({ name }) => name === 'antigravity').installed, false);
-  await assert.rejects(chats.begun(randomUUID(), FOLDER, 'hello', [], null, 'codex'), { status: 409, message: 'not_signed_in' });
-  await assert.rejects(chats.begun(randomUUID(), FOLDER, 'hello', [], null, 'other'), { status: 400, message: 'invalid_engine' });
+  await assert.rejects(chats.begun(randomUUID(), FOLDER, 'hello', [], null, 'codex'), {
+    status: 409,
+    message: 'not_signed_in',
+  });
+  await assert.rejects(chats.begun(randomUUID(), FOLDER, 'hello', [], null, 'other'), {
+    status: 400,
+    message: 'invalid_engine',
+  });
 });
 
 test('Codex signs in through the browser, by the address the browser was sent back to', async () => {
-  assert.throws(() => chats.signedIn('codex', 'http://localhost:1455/auth/callback?code=ok'), { status: 409, message: 'not_signing_in' });
+  assert.throws(() => chats.signedIn('codex', 'http://localhost:1455/auth/callback?code=ok'), {
+    status: 409,
+    message: 'not_signing_in',
+  });
   chats.signIn('codex');
   assert.deepEqual(codexOf().signing, { url: null, finishing: false });
   await until(() => codexOf().signing?.url);
   const url = 'https://auth.openai.example/authorize?state=s';
   assert.deepEqual(codexOf().signing, { url, finishing: false });
-  for (const address of ['https://evil.example:1455/auth/callback?code=ok', 'http://127.0.0.1:8081/auth/callback?code=ok', 'http://127.0.0.1:1455/auth/callback?code=ok&state=other']) {
+  for (const address of [
+    'https://evil.example:1455/auth/callback?code=ok',
+    'http://127.0.0.1:8081/auth/callback?code=ok',
+    'http://127.0.0.1:1455/auth/callback?code=ok&state=other',
+  ]) {
     chats.signedIn('codex', address);
     await until(() => codexOf().refused);
-    assert.deepEqual([codexOf().refused, codexOf().signing], ['invalid_address', { url, finishing: false }]);
+    assert.deepEqual(
+      [codexOf().refused, codexOf().signing],
+      ['invalid_address', { url, finishing: false }],
+    );
   }
   chats.signedIn('codex', 'http://localhost:1455/auth/callback?code=ok&state=s');
   assert.equal(codexOf().signing.finishing, true);
@@ -323,7 +384,10 @@ test('Codex signs in through the browser, by the address the browser was sent ba
     ],
   );
   assert.deepEqual(
-    chats.modelsOf().filter(({ engine }) => engine === 'codex').map(({ value, name, standard }) => [value, name, standard]),
+    chats
+      .modelsOf()
+      .filter(({ engine }) => engine === 'codex')
+      .map(({ value, name, standard }) => [value, name, standard]),
     [
       ['gpt-a', 'GPT-A', true],
       ['gpt-b', 'GPT-B', false],
@@ -335,11 +399,32 @@ test('Codex signs in through the browser, by the address the browser was sent ba
 
 test('The default models are kept, each a model Claude offers or none', () => {
   assert.deepEqual(chats.defaultsOf(), { chat: null, coordinator: null, efforts: {} });
-  assert.throws(() => chats.defaultsChosen({ chat: 'nobody-offers' }), { status: 400, message: 'invalid_model' });
-  assert.throws(() => chats.defaultsChosen({ coordinator: 5 }), { status: 400, message: 'invalid_model' });
-  assert.deepEqual(chats.defaultsChosen({ coordinator: null }), { chat: null, coordinator: null, efforts: {} });
-  writeFileSync(join(HOME, '.claude', 'ponistra-defaults.json'), JSON.stringify({ chat: 'opus', coordinator: 7, efforts: { 'claude/opus': 'high', 'claude/fable': 3 } }));
-  assert.deepEqual(chats.defaultsOf(), { chat: 'opus', coordinator: null, efforts: { 'claude/opus': 'high' } });
+  assert.throws(() => chats.defaultsChosen({ chat: 'nobody-offers' }), {
+    status: 400,
+    message: 'invalid_model',
+  });
+  assert.throws(() => chats.defaultsChosen({ coordinator: 5 }), {
+    status: 400,
+    message: 'invalid_model',
+  });
+  assert.deepEqual(chats.defaultsChosen({ coordinator: null }), {
+    chat: null,
+    coordinator: null,
+    efforts: {},
+  });
+  writeFileSync(
+    join(HOME, '.claude', 'ponistra-defaults.json'),
+    JSON.stringify({
+      chat: 'opus',
+      coordinator: 7,
+      efforts: { 'claude/opus': 'high', 'claude/fable': 3 },
+    }),
+  );
+  assert.deepEqual(chats.defaultsOf(), {
+    chat: 'opus',
+    coordinator: null,
+    efforts: { 'claude/opus': 'high' },
+  });
   rmSync(join(HOME, '.claude', 'ponistra-defaults.json'));
 });
 
@@ -351,11 +436,17 @@ test('Claude signs in by its own login, with the code the sign-in page shows', a
   assert.deepEqual(claudeOf().signing, { url, finishing: false });
   chats.signedIn('claude', 'no hash');
   await until(() => claudeOf().refused);
-  assert.deepEqual([claudeOf().refused, claudeOf().signing], ['invalid_address', { url, finishing: false }]);
+  assert.deepEqual(
+    [claudeOf().refused, claudeOf().signing],
+    ['invalid_address', { url, finishing: false }],
+  );
   // A code the login cannot read it asks for again, and the sign-in stays open.
   chats.signedIn('claude', 'a#b');
   await until(() => claudeOf().refused, 8000);
-  assert.deepEqual([claudeOf().refused, claudeOf().signing], ['invalid_address', { url, finishing: false }]);
+  assert.deepEqual(
+    [claudeOf().refused, claudeOf().signing],
+    ['invalid_address', { url, finishing: false }],
+  );
   // The page the sign-in ends on, brought back whole, is its code.
   chats.signedIn('claude', 'https://claude.example/oauth/code/callback?code=ok&state=s');
   await until(() => claudeOf().signedIn && !claudeOf().signing);
@@ -375,54 +466,118 @@ test('a chat on Codex runs on the session Codex names, in its auto preset, and i
   assert.notEqual(chat.session, asked);
   assert.equal(chat.engine, 'codex');
   await until(() => hosted(chat.session) && !hosted(chat.session).answering);
-  const set = told().filter((each) => each.method === 'session/set_config_option' && each.params.sessionId === chat.session);
-  assert.deepEqual(set.map(({ params }) => [params.configId, params.value]), [
-    ['model', 'gpt-b'],
-    ['mode', 'agent'],
-  ]);
+  const set = told().filter(
+    (each) => each.method === 'session/set_config_option' && each.params.sessionId === chat.session,
+  );
+  assert.deepEqual(
+    set.map(({ params }) => [params.configId, params.value]),
+    [
+      ['model', 'gpt-b'],
+      ['mode', 'agent'],
+    ],
+  );
   const lines = recordLines(chat.session);
-  assert.deepEqual(lines.find((each) => each.type === 'user').message.content, [{ type: 'text', text: 'hello' }]);
+  assert.deepEqual(lines.find((each) => each.type === 'user').message.content, [
+    { type: 'text', text: 'hello' },
+  ]);
   assert.equal(lines.find((each) => each.type === 'last-prompt').lastPrompt, 'hello');
-  const said = lines.find((each) => each.type === 'assistant' && each.message.content[0]?.type === 'text');
+  const said = lines.find(
+    (each) => each.type === 'assistant' && each.message.content[0]?.type === 'text',
+  );
   assert.equal(said.message.content[0].text, 'heard hello');
   assert.equal(said.message.model, 'gpt-b');
-  const tool = lines.find((each) => each.message?.content?.[0]?.type === 'tool_use').message.content[0];
+  const tool = lines.find((each) => each.message?.content?.[0]?.type === 'tool_use').message
+    .content[0];
   assert.deepEqual([tool.name, tool.input.file_path], ['Edit', join(FOLDER, 'notes.md')]);
   const end = lines.at(-1);
-  assert.deepEqual([end.message.stop_reason, end.message.usage], ['end_turn', { input_tokens: 1234 }]);
+  assert.deepEqual(
+    [end.message.stop_reason, end.message.usage],
+    ['end_turn', { input_tokens: 1234 }],
+  );
   assert.equal(chats.engineFound(FOLDER, chat.session), 'codex');
-  const { mark: _mark, ...kept } = JSON.parse(readFileSync(join(HOME, '.claude', 'ponistra-hosted.json'), 'utf8')).find((each) => each.session === chat.session);
-  assert.deepEqual(kept, { session: chat.session, folder: FOLDER, model: 'gpt-b', effort: null, engine: 'codex' });
+  const { mark: _mark, ...kept } = JSON.parse(
+    readFileSync(join(HOME, '.claude', 'ponistra-hosted.json'), 'utf8'),
+  ).find((each) => each.session === chat.session);
+  assert.deepEqual(kept, {
+    session: chat.session,
+    folder: FOLDER,
+    model: 'gpt-b',
+    effort: null,
+    engine: 'codex',
+  });
   assert.throws(() => chats.choose(chat, 'opus'), { status: 400, message: 'invalid_model' });
 });
 
 test("a chat thinks at its model's default effort, at the one its owner chooses, and keeps it on another model that offers it", async () => {
-  const efforts = (model) => chats.modelsOf().find((each) => each.engine === 'codex' && each.value === model)?.efforts.map(({ value }) => value);
+  const efforts = (model) =>
+    chats
+      .modelsOf()
+      .find((each) => each.engine === 'codex' && each.value === model)
+      ?.efforts.map(({ value }) => value);
   await until(() => efforts('gpt-a')?.length && efforts('gpt-b')?.length);
-  assert.deepEqual([efforts('gpt-a'), efforts('gpt-b')], [['low', 'medium', 'high'], ['low', 'medium', 'high', 'xhigh']]);
-  assert.throws(() => chats.defaultsChosen({ efforts: { 'codex/gpt-a': 'xhigh' } }), { status: 400, message: 'invalid_effort' });
-  assert.throws(() => chats.defaultsChosen({ efforts: { 'nobody/gpt-a': 'low' } }), { status: 400, message: 'invalid_effort' });
+  assert.deepEqual(
+    [efforts('gpt-a'), efforts('gpt-b')],
+    [
+      ['low', 'medium', 'high'],
+      ['low', 'medium', 'high', 'xhigh'],
+    ],
+  );
+  assert.throws(() => chats.defaultsChosen({ efforts: { 'codex/gpt-a': 'xhigh' } }), {
+    status: 400,
+    message: 'invalid_effort',
+  });
+  assert.throws(() => chats.defaultsChosen({ efforts: { 'nobody/gpt-a': 'low' } }), {
+    status: 400,
+    message: 'invalid_effort',
+  });
   chats.defaultsChosen({ efforts: { 'codex/gpt-b': 'xhigh' } });
-  assert.equal(chats.modelsOf().find((each) => each.engine === 'codex' && each.value === 'gpt-b').effort, 'xhigh');
+  assert.equal(
+    chats.modelsOf().find((each) => each.engine === 'codex' && each.value === 'gpt-b').effort,
+    'xhigh',
+  );
   const chat = await chats.begun(randomUUID(), FOLDER, 'hello', [], 'gpt-b', 'codex');
   begun.push(chat.session);
   await until(() => hosted(chat.session) && !hosted(chat.session).answering);
   const set = () =>
     told()
-      .filter((each) => each.method === 'session/set_config_option' && each.params.sessionId === chat.session)
+      .filter(
+        (each) =>
+          each.method === 'session/set_config_option' && each.params.sessionId === chat.session,
+      )
       .map(({ params }) => [params.configId, params.value]);
-  assert.deepEqual(set(), [['model', 'gpt-b'], ['mode', 'agent'], ['reasoning_effort', 'xhigh']]);
+  assert.deepEqual(set(), [
+    ['model', 'gpt-b'],
+    ['mode', 'agent'],
+    ['reasoning_effort', 'xhigh'],
+  ]);
   assert.equal(hosted(chat.session).effort, 'xhigh');
-  assert.throws(() => chats.effortChosen(chat, 'ultra'), { status: 400, message: 'invalid_effort' });
+  assert.throws(() => chats.effortChosen(chat, 'ultra'), {
+    status: 400,
+    message: 'invalid_effort',
+  });
   chats.effortChosen(chat, 'high');
   await until(() => hosted(chat.session).effort === 'high');
   // gpt-a offers the chat's own effort too, so the chat keeps it there.
   chats.choose(chat, 'gpt-a');
   await until(() => set().length === 6);
-  assert.deepEqual(set().slice(3), [['reasoning_effort', 'high'], ['model', 'gpt-a'], ['reasoning_effort', 'high']]);
-  await until(() => hosted(chat.session).effort === 'high' && hosted(chat.session).model === 'gpt-a');
-  const { mark: _mark, ...kept } = JSON.parse(readFileSync(join(HOME, '.claude', 'ponistra-hosted.json'), 'utf8')).find((each) => each.session === chat.session);
-  assert.deepEqual(kept, { session: chat.session, folder: FOLDER, model: 'gpt-a', effort: 'high', engine: 'codex' });
+  assert.deepEqual(set().slice(3), [
+    ['reasoning_effort', 'high'],
+    ['model', 'gpt-a'],
+    ['reasoning_effort', 'high'],
+  ]);
+  await until(
+    () => hosted(chat.session).effort === 'high' && hosted(chat.session).model === 'gpt-a',
+  );
+  const { mark: _mark, ...kept } = JSON.parse(
+    readFileSync(join(HOME, '.claude', 'ponistra-hosted.json'), 'utf8'),
+  ).find((each) => each.session === chat.session);
+  assert.deepEqual(kept, {
+    session: chat.session,
+    folder: FOLDER,
+    model: 'gpt-a',
+    effort: 'high',
+    engine: 'codex',
+  });
   chats.defaultsChosen({ efforts: { 'codex/gpt-b': null } });
   assert.deepEqual(chats.defaultsOf().efforts, {});
 });
@@ -438,13 +593,19 @@ test('Codex takes a question and its picture and shows its answer inside the sam
   await assert.rejects(chats.withdraw(chat.session, 50), { message: 'already_read' });
   const requests = told().filter((each) => each.params?.sessionId === chat.session);
   assert.equal(requests.filter(({ method }) => method === 'session/prompt').length, 1);
-  assert.equal(requests.find(({ method }) => method === '_session/steering').params.prompt[1].data, 'QQ==');
+  assert.equal(
+    requests.find(({ method }) => method === '_session/steering').params.prompt[1].data,
+    'QQ==',
+  );
   await assert.rejects(chats.say(chat, 'failed', [], 54), /lost/);
   assert.equal(chat.timing.size, 0);
   chats.interrupt(chat.session);
   await until(() => !hosted(chat.session).answering);
   assert.equal(chats.speaking(chat.session), null);
-  assert.deepEqual(recordLines(chat.session).flatMap((line) => line.message?.content[0]?.text ?? []), ['slow', 'which?', 'answer which?', '[Request interrupted by user]']);
+  assert.deepEqual(
+    recordLines(chat.session).flatMap((line) => line.message?.content[0]?.text ?? []),
+    ['slow', 'which?', 'answer which?', '[Request interrupted by user]'],
+  );
 });
 
 test('Antigravity without steering holds one question and withdraws another before delivery', async () => {
@@ -458,7 +619,12 @@ test('Antigravity without steering holds one question and withdraws another befo
   await until(() => !hosted(chat.session).answering);
   const requests = told().filter((each) => each.params?.sessionId === chat.session);
   assert.ok(!requests.some(({ method }) => method === '_session/steering'));
-  assert.deepEqual(requests.filter(({ method }) => method === 'session/prompt').map(({ params }) => params.prompt[0].text), ['wait', 'which?']);
+  assert.deepEqual(
+    requests
+      .filter(({ method }) => method === 'session/prompt')
+      .map(({ params }) => params.prompt[0].text),
+    ['wait', 'which?'],
+  );
   assert.equal(chat.timing.size, 0);
 });
 
@@ -467,11 +633,19 @@ test('a turn ending during delivery starts exactly one new turn for the missed m
   begun.push(chat.session);
   await Promise.all([chats.say(chat, 'late', [], 60), chats.say(chat, 'after', [], 61)]);
   await until(() => !hosted(chat.session).answering);
-  assert.deepEqual(recordLines(chat.session).filter((line) => line.type === 'user').map((line) => line.message.content[0].text), ['slow', 'late', 'after']);
+  assert.deepEqual(
+    recordLines(chat.session)
+      .filter((line) => line.type === 'user')
+      .map((line) => line.message.content[0].text),
+    ['slow', 'late', 'after'],
+  );
 });
 
 test('when steering requires a new turn a message waits and may be withdrawn till then', async () => {
-  const prompted = (session) => told().filter((each) => each.method === 'session/prompt' && each.params.sessionId === session).map(({ params }) => params.prompt[0].text);
+  const prompted = (session) =>
+    told()
+      .filter((each) => each.method === 'session/prompt' && each.params.sessionId === session)
+      .map(({ params }) => params.prompt[0].text);
   const chat = await chats.begun(randomUUID(), FOLDER, 'wait', [], null, 'codex');
   begun.push(chat.session);
   await chats.say(chat, 'second', [], 51);
@@ -490,18 +664,36 @@ test('when steering requires a new turn a message waits and may be withdrawn til
   chats.interrupt(stopped.session);
   await until(() => !hosted(stopped.session).answering);
   assert.deepEqual(prompted(stopped.session), ['slow', 'more']);
-  assert.deepEqual(recordLines(stopped.session).filter((line) => line.type === 'user').map((line) => line.message.content[0].text), ['slow', '[Request interrupted by user]', 'more']);
+  assert.deepEqual(
+    recordLines(stopped.session)
+      .filter((line) => line.type === 'user')
+      .map((line) => line.message.content[0].text),
+    ['slow', '[Request interrupted by user]', 'more'],
+  );
 });
 
 test('a running turn that refuses a message is stopped, and the message starts the next turn', async () => {
-  const prompted = (session) => told().filter((each) => each.method === 'session/prompt' && each.params.sessionId === session).map(({ params }) => params.prompt[0].text);
+  const prompted = (session) =>
+    told()
+      .filter((each) => each.method === 'session/prompt' && each.params.sessionId === session)
+      .map(({ params }) => params.prompt[0].text);
   const chat = await chats.begun(randomUUID(), FOLDER, 'slow', [], null, 'codex');
   begun.push(chat.session);
   await chats.say(chat, 'unsteerable', [], 62);
   await until(() => !hosted(chat.session).answering);
   assert.deepEqual(prompted(chat.session), ['slow', 'unsteerable']);
-  assert.equal(told().filter((each) => each.method === 'session/cancel' && each.params.sessionId === chat.session).length, 1);
-  assert.deepEqual(recordLines(chat.session).filter((line) => line.type === 'user').map((line) => line.message.content[0].text), ['slow', '[Request interrupted by user]', 'unsteerable']);
+  assert.equal(
+    told().filter(
+      (each) => each.method === 'session/cancel' && each.params.sessionId === chat.session,
+    ).length,
+    1,
+  );
+  assert.deepEqual(
+    recordLines(chat.session)
+      .filter((line) => line.type === 'user')
+      .map((line) => line.message.content[0].text),
+    ['slow', '[Request interrupted by user]', 'unsteerable'],
+  );
 });
 
 test("Ponistra's own tools run without asking, and any other tool still waits on the owner", async () => {
@@ -510,28 +702,45 @@ test("Ponistra's own tools run without asking, and any other tool still waits on
   await until(() => chats.askedOf(chat.session));
   assert.equal(chats.askedOf(chat.session).waitingFor, 'Run rm -rf build');
   for (const requestId of [9001, 9003, 9004, 9005])
-    assert.deepEqual(told().find((each) => each.id === requestId && !each.method).result, { outcome: { outcome: 'selected', optionId: 'allow' } });
+    assert.deepEqual(told().find((each) => each.id === requestId && !each.method).result, {
+      outcome: { outcome: 'selected', optionId: 'allow' },
+    });
   chats.answer(chat.session, false);
   await until(() => !hosted(chat.session).answering);
-  assert.equal(told().find((each) => each.id === 9002 && !each.method).result.outcome.optionId, 'deny');
+  assert.equal(
+    told().find((each) => each.id === 9002 && !each.method).result.outcome.optionId,
+    'deny',
+  );
 
   chats.say(chat, 'other-mcp');
   await until(() => chats.askedOf(chat.session));
   assert.equal(chats.askedOf(chat.session).waitingFor, 'MCP Tool delete_all');
   chats.answer(chat.session, false);
   await until(() => !hosted(chat.session).answering);
-  assert.equal(told().find((each) => each.id === 9006 && !each.method).result.outcome.optionId, 'deny');
+  assert.equal(
+    told().find((each) => each.id === 9006 && !each.method).result.outcome.optionId,
+    'deny',
+  );
 });
 
 test('a question the engine leaves optional may go unanswered', async () => {
   const chat = await chats.begun(randomUUID(), FOLDER, 'question', [], null, 'codex');
   begun.push(chat.session);
   const asked = await until(() => chats.askedOf(chat.session));
-  assert.deepEqual(asked.questions.map(({ question, optional }) => [question, optional]), [['Where?', false], ['Anything else?', true]]);
+  assert.deepEqual(
+    asked.questions.map(({ question, optional }) => [question, optional]),
+    [
+      ['Where?', false],
+      ['Anything else?', true],
+    ],
+  );
   await chats.say(chat, 'why?', [{ media_type: 'image/png', data: 'QQ==' }], 80);
   await until(() => chats.speaking(chat.session)?.text === 'answer why?');
   assert.equal(chats.askedOf(chat.session), asked);
-  assert.throws(() => chats.answer(chat.session, true, { 'Anything else?': 'note' }), { status: 400, message: 'invalid_text' });
+  assert.throws(() => chats.answer(chat.session, true, { 'Anything else?': 'note' }), {
+    status: 400,
+    message: 'invalid_text',
+  });
   chats.answer(chat.session, true, { 'Where?': ' Here ' });
   const answered = await until(() => told().find((each) => each.id === 9007 && !each.method));
   assert.deepEqual(answered.result, { action: 'accept', content: { where: 'Here' } });
@@ -546,13 +755,19 @@ test('a recorded chat started again is told anew, keeping the name its owner gav
   const again = await chats.takenOver(chat.session, FOLDER);
   begun.push(again.session);
   assert.equal(again.engine, 'codex');
-  assert.ok(told().some((each) => each.method === 'session/load' && each.params.sessionId === chat.session));
+  assert.ok(
+    told().some((each) => each.method === 'session/load' && each.params.sessionId === chat.session),
+  );
   const lines = recordLines(chat.session);
   assert.deepEqual(
-    lines.filter((each) => each.type === 'user' || each.type === 'assistant').map((each) => each.message.content[0]?.text ?? each.message.stop_reason),
+    lines
+      .filter((each) => each.type === 'user' || each.type === 'assistant')
+      .map((each) => each.message.content[0]?.text ?? each.message.stop_reason),
     ['first', 'heard first', 'end_turn'],
   );
   assert.equal(lines.findLast((each) => each.type === 'custom-title').customTitle, 'Named');
-  const set = told().filter((each) => each.method === 'session/set_config_option' && each.params.sessionId === chat.session);
+  const set = told().filter(
+    (each) => each.method === 'session/set_config_option' && each.params.sessionId === chat.session,
+  );
   assert.equal(set.at(-1).params.value, 'agent');
 });

@@ -127,7 +127,13 @@ import { hostOf } from './host.mjs';
 import { FILES, filesAnswered } from './files.mjs';
 import { followMemory, MEMORY, memoryAnswered } from './memory.mjs';
 import { TERMINAL, upgraded } from './terminal.mjs';
-import { favoriteChanged, favoriteUsage, followWork, measureFavorite, trackFavorite } from './worked.mjs';
+import {
+  favoriteChanged,
+  favoriteUsage,
+  followWork,
+  measureFavorite,
+  trackFavorite,
+} from './worked.mjs';
 
 const ROOT = process.env.PONISTRA_ROOT;
 const TOKEN = process.env.PONISTRA_WORKSPACE_TOKEN;
@@ -176,7 +182,21 @@ const ASKED = { consolidate: 'objedini', push: 'pushaj' };
 const RESTARTS = new Set(['finish', 'force']);
 // What goes into a chat's process, which waits while the chat works in a terminal.
 const CARRIED = new Set(['say', 'rename', 'model', 'effort', ...Object.keys(ASKED)]);
-const KINDS = new Set([...CARRIED, 'chat', 'answer', 'close', 'archive', 'start', 'auto', 'restart', 'stop', 'move', 'cancel', 'signin', 'account']);
+const KINDS = new Set([
+  ...CARRIED,
+  'chat',
+  'answer',
+  'close',
+  'archive',
+  'start',
+  'auto',
+  'restart',
+  'stop',
+  'move',
+  'cancel',
+  'signin',
+  'account',
+]);
 // An effort as engines name theirs (`high`, `xhigh`), which the chat's engine then checks.
 const EFFORT = /^[a-z][a-z0-9_-]{0,19}$/;
 const HOUR = 60 * 60 * 1000;
@@ -189,7 +209,8 @@ const AWAITED_EVERY = 60 * 1000;
 // What a chat stopped at the weekly limit is told once the window is below it again; never the word
 // `nastavi`, which opens a round.
 const RESUMED = 'Tjedni limit je opet ispod praga. Dovrši zadatak od mjesta gdje si stao.';
-const CONTINUED = 'Radni prostor je ponovno pokrenut usred tvog posla. Nastavi zadatak od mjesta gdje si stao.';
+const CONTINUED =
+  'Radni prostor je ponovno pokrenut usred tvog posla. Nastavi zadatak od mjesta gdje si stao.';
 const COMMAND = /^(\d{1,18})\.json$/;
 // A command for a chat that works in a terminal all this long fails.
 const UNTAKEN = 60 * 60 * 1000;
@@ -304,7 +325,13 @@ const answeredModel = (lines, since = null) => {
     const entry = parsed(line);
     if (since && !(Date.parse(entry?.timestamp) >= Date.parse(since))) continue;
     const model = entry?.message?.model;
-    if (typeof model === 'string' && model !== 'unknown' && !model.startsWith('<') && !entry.isSidechain) return model;
+    if (
+      typeof model === 'string' &&
+      model !== 'unknown' &&
+      !model.startsWith('<') &&
+      !entry.isSidechain
+    )
+      return model;
   }
   return null;
 };
@@ -312,16 +339,26 @@ const answeredModel = (lines, since = null) => {
 // What the harness wraps around the owner's words is no part of what they said.
 const plain = (text) =>
   String(text)
-    .replace(/<(system-reminder|command-[a-z-]+|local-command-[a-z-]+|ide_[a-z_]+)>[\s\S]*?<\/\1>/g, '')
+    .replace(
+      /<(system-reminder|command-[a-z-]+|local-command-[a-z-]+|ide_[a-z_]+)>[\s\S]*?<\/\1>/g,
+      '',
+    )
     .trim();
 
 const toolOf = ({ name, input }) => {
-  const what = input?.description ?? input?.command ?? input?.file_path ?? input?.pattern ?? input?.skill ?? '';
+  const what =
+    input?.description ??
+    input?.command ??
+    input?.file_path ??
+    input?.pattern ??
+    input?.skill ??
+    '';
   const line = String(what).split('\n')[0].slice(0, TOOL);
   return line ? `${name}: ${line}` : String(name);
 };
 
-const tagged = (text, tag) => text.match(new RegExp(`<${tag}>([\\s\\S]*?)</${tag}>`))?.[1].trim() ?? '';
+const tagged = (text, tag) =>
+  text.match(new RegExp(`<${tag}>([\\s\\S]*?)</${tag}>`))?.[1].trim() ?? '';
 
 // What the harness puts in the owner's place: a background task's notice and another session's
 // message become a line of the conversation's own, as does the mark of a turn its owner stopped;
@@ -358,21 +395,36 @@ const saidIn = (lines) => {
   const said = [];
   for (const line of lines) {
     const queued = line.includes('"type":"queued_command"');
-    if (!queued && !line.includes('"type":"user"') && !line.includes('"type":"assistant"')) continue;
+    if (!queued && !line.includes('"type":"user"') && !line.includes('"type":"assistant"'))
+      continue;
     let entry = parsed(line);
     if (!entry || entry.isSidechain) continue;
     // Words the owner sent while the agent worked reach it inside its turn, kept as an attachment.
-    if (queued && entry.attachment?.type === 'queued_command' && entry.attachment.commandMode === 'prompt')
-      entry = { type: 'user', timestamp: entry.attachment.timestamp ?? entry.timestamp, message: { content: entry.attachment.prompt } };
+    if (
+      queued &&
+      entry.attachment?.type === 'queued_command' &&
+      entry.attachment.commandMode === 'prompt'
+    )
+      entry = {
+        type: 'user',
+        timestamp: entry.attachment.timestamp ?? entry.timestamp,
+        message: { content: entry.attachment.prompt },
+      };
     if (entry.type !== 'user' && entry.type !== 'assistant') continue;
     const content = entry.message?.content;
-    const blocks = typeof content === 'string' ? [{ type: 'text', text: content }] : Array.isArray(content) ? content : [];
+    const blocks =
+      typeof content === 'string'
+        ? [{ type: 'text', text: content }]
+        : Array.isArray(content)
+          ? content
+          : [];
     const at = entry.timestamp ?? null;
     if (entry.type === 'user') {
       const first = blocks.find((block) => block?.type === 'text');
       const harness = harnessed(entry, first ? String(first.text).trim() : '');
       if (harness) {
-        if (harness.kind) said.push({ role: 'harness', kind: harness.kind, text: harness.text ?? '', at });
+        if (harness.kind)
+          said.push({ role: 'harness', kind: harness.kind, text: harness.text ?? '', at });
         continue;
       }
     } else if (entry.isMeta) continue;
@@ -385,16 +437,23 @@ const saidIn = (lines) => {
       }
       continue;
     }
-    const images = entry.type === 'user' ? blocks.filter((block) => block?.type === 'image').length : 0;
+    const images =
+      entry.type === 'user' ? blocks.filter((block) => block?.type === 'image').length : 0;
     const before = said.length;
     for (const block of blocks) {
       if (block?.type === 'text') {
-        if (entry.type === 'user' && block !== blocks[0] && block.text?.startsWith(MEMORY_PREFIX)) continue;
+        if (entry.type === 'user' && block !== blocks[0] && block.text?.startsWith(MEMORY_PREFIX))
+          continue;
         const text = plain(block.text);
         if (text) said.push({ role: entry.type, text, at });
       } else if (block?.type === 'tool_use' && entry.type === 'assistant') {
         if (block.name === 'AskUserQuestion' && Array.isArray(block.input?.questions))
-          said.push({ role: 'assistant', text: questionsOf(block.input.questions), at, asking: true });
+          said.push({
+            role: 'assistant',
+            text: questionsOf(block.input.questions),
+            at,
+            asking: true,
+          });
         else said.push({ role: 'tool', text: toolOf(block), at });
       }
     }
@@ -415,10 +474,18 @@ const cutOf = (lines) => {
     if (!lines[at].includes('"type":"assistant"') && !lines[at].includes('"type":"user"')) continue;
     const entry = parsed(lines[at]);
     if (entry?.type === 'assistant')
-      return entry.message?.model !== '<synthetic>' && entry.message?.stop_reason === 'end_turn' ? null : 'cut';
+      return entry.message?.model !== '<synthetic>' && entry.message?.stop_reason === 'end_turn'
+        ? null
+        : 'cut';
     if (entry?.type !== 'user' || entry.isCompactSummary) continue;
     const content = entry.message?.content;
-    const text = (typeof content === 'string' ? content : Array.isArray(content) ? (content.find((block) => block?.type === 'text')?.text ?? '') : '').trimStart();
+    const text = (
+      typeof content === 'string'
+        ? content
+        : Array.isArray(content)
+          ? (content.find((block) => block?.type === 'text')?.text ?? '')
+          : ''
+    ).trimStart();
     if (LOCAL.test(text)) continue;
     return text.startsWith(STOPPED) ? 'stopped' : 'cut';
   }
@@ -466,14 +533,19 @@ const editsOf = (file) => {
     if (entry?.isSidechain || !Array.isArray(content)) continue;
     for (const block of content) {
       const path = block?.input?.file_path ?? block?.input?.notebook_path;
-      if (block?.type === 'tool_use' && EDITS.has(block.name) && typeof path === 'string') kept.files.add(path);
+      if (block?.type === 'tool_use' && EDITS.has(block.name) && typeof path === 'string')
+        kept.files.add(path);
     }
   }
   return kept.files;
 };
 
 const git = (path, ...args) =>
-  execFileSync('git', ['-C', path, ...args], { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024, stdio: ['ignore', 'pipe', 'ignore'] });
+  execFileSync('git', ['-C', path, ...args], {
+    encoding: 'utf8',
+    maxBuffer: 64 * 1024 * 1024,
+    stdio: ['ignore', 'pipe', 'ignore'],
+  });
 
 // What is changed in a project's tree and not committed, by file. Git is asked beside the
 // requests, one tree at a time, never within one: it took most of a listing's time and held every
@@ -487,14 +559,17 @@ let reading = Promise.resolve();
 const gitAsked = promisify(execFile);
 
 const treeRead = async (path) => {
-  const asked = (...args) => gitAsked('git', ['-C', path, ...args], { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
+  const asked = (...args) =>
+    gitAsked('git', ['-C', path, ...args], { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
   const changed = new Map();
   try {
     for (const line of (await asked('diff', '--numstat', 'HEAD')).stdout.split('\n')) {
       const [added, removed, file] = line.split('\t');
       if (file) changed.set(file, { added: Number(added) || 0, removed: Number(removed) || 0 });
     }
-    for (const file of (await asked('ls-files', '--others', '--exclude-standard', '-z')).stdout.split('\0'))
+    for (const file of (
+      await asked('ls-files', '--others', '--exclude-standard', '-z')
+    ).stdout.split('\0'))
       if (file) changed.set(file, { added: null, removed: 0 });
   } catch {
     return null;
@@ -526,7 +601,9 @@ const treeOf = (path) => {
 const linesIn = (file) => {
   try {
     const text = readFileSync(file);
-    return text.includes(0) ? 0 : text.toString('utf8').split('\n').length - (text.at(-1) === 0x0a ? 1 : 0);
+    return text.includes(0)
+      ? 0
+      : text.toString('utf8').split('\n').length - (text.at(-1) === 0x0a ? 1 : 0);
   } catch {
     return 0;
   }
@@ -564,7 +641,8 @@ const shelled = () => {
   for (const pid of readdirSync('/proc')) {
     if (!/^\d+$/.test(pid)) continue;
     try {
-      if (!readFileSync(`/proc/${pid}/cmdline`, 'utf8').includes('/shell-snapshots/snapshot-')) continue;
+      if (!readFileSync(`/proc/${pid}/cmdline`, 'utf8').includes('/shell-snapshots/snapshot-'))
+        continue;
       const stat = readFileSync(`/proc/${pid}/stat`, 'utf8');
       parents.add(Number(stat.slice(stat.lastIndexOf(')') + 2).split(' ')[1]));
     } catch {
@@ -589,7 +667,11 @@ const startedBy = (entries) => {
   const sessions = new Map([...entries].map(([session, each]) => [each.at(-1).pid, session]));
   const found = new Map();
   for (const [session, each] of entries) {
-    for (let pid = parentOf(each.at(-1).pid), hops = 0; pid > 1 && hops < 64; pid = parentOf(pid), hops++) {
+    for (
+      let pid = parentOf(each.at(-1).pid), hops = 0;
+      pid > 1 && hops < 64;
+      pid = parentOf(pid), hops++
+    ) {
       const parent = sessions.get(pid);
       if (parent === undefined) continue;
       found.set(session, parent);
@@ -621,10 +703,21 @@ const running = () => {
     const state = asked ? 'waiting' : answering ? 'working' : (STATES[entry.status] ?? 'working');
     found.set(session, {
       name: entry.name ?? null,
-      state: state === 'idle' && (shells.has(entry.pid) || busyChildren.has(session)) ? 'background' : state,
-      waitingFor: asked ? asked.waitingFor : entry.status === 'waiting' ? (entry.waitingFor ?? null) : null,
+      state:
+        state === 'idle' && (shells.has(entry.pid) || busyChildren.has(session))
+          ? 'background'
+          : state,
+      waitingFor: asked
+        ? asked.waitingFor
+        : entry.status === 'waiting'
+          ? (entry.waitingFor ?? null)
+          : null,
       questions: asked?.questions ?? null,
-      at: asked ? asked.at : new Date(entry.statusUpdatedAt ?? entry.updatedAt ?? entry.startedAt ?? Date.now()).toISOString(),
+      at: asked
+        ? asked.at
+        : new Date(
+            entry.statusUpdatedAt ?? entry.updatedAt ?? entry.startedAt ?? Date.now(),
+          ).toISOString(),
       cwd: entry.cwd,
       startedAt: entry.startedAt,
       hosted: here.has(session),
@@ -662,7 +755,11 @@ const archivedIn = (path, live) => {
   const now = kept.filter(({ id, at }) => {
     if (!live.has(id)) return true;
     const transcript = transcriptOf(path, id);
-    return !(existsSync(transcript) && statSync(transcript).mtimeMs > at && spokenSince(transcript, at));
+    return !(
+      existsSync(transcript) &&
+      statSync(transcript).mtimeMs > at &&
+      spokenSince(transcript, at)
+    );
   });
   if (now.length !== kept.length) writeJson(ARCHIVED, now);
   return new Set(now.map(({ id }) => id));
@@ -672,7 +769,10 @@ const archive = (chats) => {
   const ids = new Set(chats.map(({ id }) => id));
   const at = Date.now();
   const kept = archivedList().filter((each) => !ids.has(each.id));
-  writeJson(ARCHIVED, [...kept, ...chats.map(({ id, label }) => ({ id, label, at }))].slice(-KEPT_ARCHIVED));
+  writeJson(
+    ARCHIVED,
+    [...kept, ...chats.map(({ id, label }) => ({ id, label, at }))].slice(-KEPT_ARCHIVED),
+  );
 };
 
 // A chat another chat's message starts again works, and may ask its owner, where they see it.
@@ -685,7 +785,9 @@ const unarchived = (session) => {
 // The folder that keeps a chat's words: a round may run in a worktree of its project, led by a
 // chat of the project's own folder, so a round's folder is not that of its every chat.
 const keptAt = (folder, id) =>
-  existsSync(transcriptOf(folder, id)) ? folder : (chatFolders().find((path) => existsSync(transcriptOf(path, id))) ?? folder);
+  existsSync(transcriptOf(folder, id))
+    ? folder
+    : (chatFolders().find((path) => existsSync(transcriptOf(path, id))) ?? folder);
 
 const labelOf = (transcript) => {
   if (!existsSync(transcript)) return null;
@@ -697,9 +799,12 @@ const labelOf = (transcript) => {
 // round is shown under the round it is in now.
 const coordinators = () => {
   const found = new Map();
-  for (const { round } of roundFiles().sort((one, other) => Boolean(other.round.closed) - Boolean(one.round.closed))) {
+  for (const { round } of roundFiles().sort(
+    (one, other) => Boolean(other.round.closed) - Boolean(one.round.closed),
+  )) {
     if (typeof round.coordinator !== 'string') continue;
-    for (const chat of round.chats) if (chat?.sessionId) found.set(chat.sessionId, round.coordinator);
+    for (const chat of round.chats)
+      if (chat?.sessionId) found.set(chat.sessionId, round.coordinator);
   }
   return found;
 };
@@ -708,7 +813,9 @@ const coordinators = () => {
 const keptCoordinators = () =>
   new Set(
     roundFiles()
-      .filter(({ round }) => round.closed && !round.dismissed && SESSION.test(round.coordinator ?? ''))
+      .filter(
+        ({ round }) => round.closed && !round.dismissed && SESSION.test(round.coordinator ?? ''),
+      )
       .map(({ round }) => round.coordinator),
   );
 
@@ -731,8 +838,14 @@ const handovers = () => {
 // The chat this one went on from and the one it went on in, each {id, title, engine}.
 const linksOf = (folder, id) => {
   const all = handovers();
-  const link = (other) => (SESSION.test(other ?? '') ? { id: other, title: titleIn(folder, other), engine: engineFound(folder, other) } : null);
-  return { from: link(all.findLast((each) => each.to === id)?.from), to: link(all.findLast((each) => each.from === id)?.to) };
+  const link = (other) =>
+    SESSION.test(other ?? '')
+      ? { id: other, title: titleIn(folder, other), engine: engineFound(folder, other) }
+      : null;
+  return {
+    from: link(all.findLast((each) => each.to === id)?.from),
+    to: link(all.findLast((each) => each.from === id)?.to),
+  };
 };
 
 // Only an open chat's changes are read: its transcript is read whole, once and then as it grows.
@@ -771,7 +884,11 @@ const chatOf = (path, id, live, led, kept = new Set()) => {
 const doneBy = () => {
   const found = new Map();
   for (const { round } of roundFiles())
-    if (typeof round.done === 'string' && SESSION.test(round.coordinator ?? '') && !(found.get(round.coordinator) > round.done))
+    if (
+      typeof round.done === 'string' &&
+      SESSION.test(round.coordinator ?? '') &&
+      !(found.get(round.coordinator) > round.done)
+    )
       found.set(round.coordinator, round.done);
   return found;
 };
@@ -780,7 +897,9 @@ const doneBy = () => {
 // with its chats. A chat that stopped is archived, so that a window bringing back its tab does not
 // bring it back to the page.
 const chatsOf = (path, live, held) => {
-  const kept = [keptIn(path), ...recordedIn(path).map((each) => each.kept)].filter((each) => existsSync(each));
+  const kept = [keptIn(path), ...recordedIn(path).map((each) => each.kept)].filter((each) =>
+    existsSync(each),
+  );
   if (!kept.length) return [];
   const gone = archivedIn(path, live);
   const led = coordinators();
@@ -799,7 +918,10 @@ const chatsOf = (path, live, held) => {
     .sort((one, other) => other.at - one.at);
   const stopped = found
     .slice(0, TRIED)
-    .filter(({ id, at }) => at < settled && !live.has(id) && !held.has(id) && !gone.has(id) && !leading.has(id));
+    .filter(
+      ({ id, at }) =>
+        at < settled && !live.has(id) && !held.has(id) && !gone.has(id) && !leading.has(id),
+    );
   if (stopped.length) {
     console.log(`archived the stopped chats ${stopped.map(({ id }) => id).join(', ')} of ${path}`);
     archive(stopped.map(({ id }) => ({ id, label: labelOf(transcriptOf(path, id)) })));
@@ -818,7 +940,10 @@ const chatsOf = (path, live, held) => {
   }
   for (const chat of [...chats.values()]) {
     const lead = chat.coordinator ?? chat.id;
-    const group = [lead, ...[...led].filter(([, coordinator]) => coordinator === lead).map(([id]) => id)];
+    const group = [
+      lead,
+      ...[...led].filter(([, coordinator]) => coordinator === lead).map(([id]) => id),
+    ];
     for (const id of group) {
       if (chats.has(id) || !shown(id)) continue;
       const found = chatOf(keptAt(path, id), id, live, led, leading);
@@ -836,8 +961,9 @@ const storedRounds = (store = ROUNDS) =>
     .map((each) => ({ ...each, round: readJson(each.file) }));
 
 const roundFiles = () =>
-  storedRounds()
-    .filter(({ round }) => round && typeof round.folder === 'string' && Array.isArray(round.chats));
+  storedRounds().filter(
+    ({ round }) => round && typeof round.folder === 'string' && Array.isArray(round.chats),
+  );
 
 const firstLine = (text) => (typeof text === 'string' ? text.trim().split('\n')[0] : '');
 
@@ -848,7 +974,26 @@ const memberOf = (given, live, id, prompt) => {
   const first = firstLine(prompt);
   const told = (/^\*\*(.+?)\.?\*\*/.exec(first)?.[1] ?? first.replace(/[*`]/g, '')).slice(0, 120);
   if (typeof id !== 'string' || !SESSION.test(id))
-    return { id: null, name: null, title: told, task, engine: STANDARD, state: 'new', cut: false, compacting: null, hosted: false, waitingFor: null, questions: null, at: null, context: null, model: null, effort: null, changes: null, heard: null, stopped: false };
+    return {
+      id: null,
+      name: null,
+      title: told,
+      task,
+      engine: STANDARD,
+      state: 'new',
+      cut: false,
+      compacting: null,
+      hosted: false,
+      waitingFor: null,
+      questions: null,
+      at: null,
+      context: null,
+      model: null,
+      effort: null,
+      changes: null,
+      heard: null,
+      stopped: false,
+    };
   const folder = keptAt(given, id);
   const transcript = transcriptOf(folder, id);
   const stat = existsSync(transcript) ? statSync(transcript) : null;
@@ -869,11 +1014,31 @@ const memberOf = (given, live, id, prompt) => {
   if (session) {
     const { name, state, hosted, waitingFor, questions, at } = session;
     const compacting = compactingOf(id, state, stat?.mtimeMs ?? 0);
-    return { ...shared, name, state, cut: cutIn(state, lines), compacting, hosted, waitingFor, questions, at };
+    return {
+      ...shared,
+      name,
+      state,
+      cut: cutIn(state, lines),
+      compacting,
+      hosted,
+      waitingFor,
+      questions,
+      at,
+    };
   }
   // A chat given its session that has not yet written a word has done nothing, so is not finished.
   const state = stat ? 'closed' : 'new';
-  return { ...shared, name: null, state, cut: cutIn(state, lines), compacting: null, hosted: false, waitingFor: null, questions: null, at: stat?.mtime.toISOString() ?? null };
+  return {
+    ...shared,
+    name: null,
+    state,
+    cut: cutIn(state, lines),
+    compacting: null,
+    hosted: false,
+    waitingFor: null,
+    questions: null,
+    at: stat?.mtime.toISOString() ?? null,
+  };
 };
 
 // A compaction under way while the chat works, with the middle of the last ones' lengths it may take;
@@ -884,8 +1049,13 @@ const compactingOf = (id, state, written) => {
   const since = Date.parse(readJson(join(HEARD, `${id}.compacting.json`))?.at ?? '');
   if (!(written < since + COMPACTION_WRITES)) return null;
   const known = readJson(join(HEARD, 'compactions.json'));
-  const durations = (Array.isArray(known) ? known.filter(Number.isFinite) : []).sort((one, other) => one - other);
-  return { since: new Date(since).toISOString(), expected: durations[Math.floor(durations.length / 2)] ?? null };
+  const durations = (Array.isArray(known) ? known.filter(Number.isFinite) : []).sort(
+    (one, other) => one - other,
+  );
+  return {
+    since: new Date(since).toISOString(),
+    expected: durations[Math.floor(durations.length / 2)] ?? null,
+  };
 };
 
 // What a chat last said through its hooks: that it answered, with its answer, or that it waits.
@@ -896,26 +1066,45 @@ const heardOf = (id, lines) => {
     event: heard.event,
     at: heard.at,
     message: heard.message ?? null,
-    said: heard.event === 'stop' ? lastSaid(lines)?.slice(0, 500) ?? null : null,
+    said: heard.event === 'stop' ? (lastSaid(lines)?.slice(0, 500) ?? null) : null,
   };
 };
 
 // The word a round's coordinator was asked and has not yet been sent, while it works in a terminal.
 const wordOf = (round, pending) =>
-  pending.find((command) => command.round === round && Object.hasOwn(ASKED, command.kind))?.text ?? null;
+  pending.find((command) => command.round === round && Object.hasOwn(ASKED, command.kind))?.text ??
+  null;
 
 // A chat of a round at rest says through its report whether its task is done or waits on its
 // owner, whichever engine runs it, as only the chat knows (SA8); what it reported before it went
 // back to work or was cut short no longer stands. The page shows what stands, and the owner's
 // notices and the round consolidating itself go by it.
 const reportedOn = (member, given) => {
-  const stands = AT_REST.has(member.state) && !member.cut && REPORTS.has(given?.state) && typeof given.at === 'string';
-  const report = stands ? { state: given.state, text: typeof given.text === 'string' ? given.text : '', at: given.at } : null;
-  const shown = member.stopped && AT_REST.has(member.state) ? 'stopped' : member.cut ? 'cut' : !AT_REST.has(member.state) ? member.state : report ? (report.state === 'done' ? 'done' : report.state) : 'unreported';
+  const stands =
+    AT_REST.has(member.state) &&
+    !member.cut &&
+    REPORTS.has(given?.state) &&
+    typeof given.at === 'string';
+  const report = stands
+    ? { state: given.state, text: typeof given.text === 'string' ? given.text : '', at: given.at }
+    : null;
+  const shown =
+    member.stopped && AT_REST.has(member.state)
+      ? 'stopped'
+      : member.cut
+        ? 'cut'
+        : !AT_REST.has(member.state)
+          ? member.state
+          : report
+            ? report.state === 'done'
+              ? 'done'
+              : report.state
+            : 'unreported';
   return { ...member, report, shown };
 };
 
-const currentWorker = (round, index) => round.assignments?.findLast((each) => each.index === index && each.status !== 'replaced');
+const currentWorker = (round, index) =>
+  round.assignments?.findLast((each) => each.index === index && each.status !== 'replaced');
 
 const membersOf = (round, live) =>
   round.chats.map((chat, index) => {
@@ -944,7 +1133,10 @@ const roundsOf = (live, pending) =>
       assignments: round.assignments ?? [],
       favorite: round.favorite,
       asked: wordOf(id, pending),
-      finished: Boolean(round.started) && chats.length > 0 && chats.every((chat) => chat.report?.state === 'done'),
+      finished:
+        Boolean(round.started) &&
+        chats.length > 0 &&
+        chats.every((chat) => chat.report?.state === 'done'),
       coordinator: memberOf(round.folder, live, round.coordinator, null),
       chats,
     }))
@@ -991,7 +1183,9 @@ const ZONE = new Intl.DateTimeFormat('en-GB', {
   minute: '2-digit',
 });
 const wallOf = (moment) => {
-  const part = Object.fromEntries(ZONE.formatToParts(moment).map(({ type, value }) => [type, Number(value)]));
+  const part = Object.fromEntries(
+    ZONE.formatToParts(moment).map(({ type, value }) => [type, Number(value)]),
+  );
   return Date.UTC(part.year, part.month - 1, part.day, part.hour, part.minute);
 };
 const zagreb = (text) => {
@@ -1079,14 +1273,32 @@ const projects = () => {
     const path = projectAt(round.folder, known);
     const group = history.get(path) ?? [];
     if (group.length >= 30) continue;
-    group.push({ id, title: round.title, favorite: round.favorite, closed: round.closed, assignments: round.assignments });
+    group.push({
+      id,
+      title: round.title,
+      favorite: round.favorite,
+      closed: round.closed,
+      assignments: round.assignments,
+    });
     history.set(path, group);
   }
   const entry = (name, path) => {
-    const own = rounds.filter((round) => projectAt(round.folder, known) === path).map(({ folder, ...round }) => round);
-    const held = new Set(own.flatMap((round) => [round.coordinator, ...round.chats]).map((member) => member.id));
+    const own = rounds
+      .filter((round) => projectAt(round.folder, known) === path)
+      .map(({ folder, ...round }) => round);
+    const held = new Set(
+      own.flatMap((round) => [round.coordinator, ...round.chats]).map((member) => member.id),
+    );
     const roundHistory = history.get(path) ?? [];
-    return { name, path, gate: gateOf(path), chats: chatsOf(path, live, held), rounds: own, roundHistory, favoriteUsage: spend.get(path) ?? [] };
+    return {
+      name,
+      path,
+      gate: gateOf(path),
+      chats: chatsOf(path, live, held),
+      rounds: own,
+      roundHistory,
+      favoriteUsage: spend.get(path) ?? [],
+    };
   };
   const found = known.map(({ name, path }) => entry(name, path));
   return {
@@ -1111,19 +1323,22 @@ const roundAt = (id) => {
 };
 
 // A round's chats end with its coordinator, closed by its owner after the round itself.
-const finished = (round) => Boolean(round.closed) && (Boolean(round.dismissed) || !SESSION.test(round.coordinator ?? ''));
+const finished = (round) =>
+  Boolean(round.closed) && (Boolean(round.dismissed) || !SESSION.test(round.coordinator ?? ''));
 
 // A round finished while this service was away keeps its chats.
 const endedAway = () => {
   for (const { file, round } of roundFiles())
-    if (finished(round) && !round.ended) writeJson(file, { ...round, ended: round.dismissed ?? round.closed });
+    if (finished(round) && !round.ended)
+      writeJson(file, { ...round, ended: round.dismissed ?? round.closed });
 };
 
 const COORDINATOR = 'Koordinator';
 
 // The coordinator bears the round's name, given by whoever divided it.
 const coordinatorName = (round) => {
-  const name = typeof round.title === 'string' ? firstLine(round.title).replace(/[*`]/g, '').trim() : '';
+  const name =
+    typeof round.title === 'string' ? firstLine(round.title).replace(/[*`]/g, '').trim() : '';
   return name.slice(0, TITLE) || COORDINATOR;
 };
 
@@ -1153,23 +1368,46 @@ const launch = (file, round, index) => {
     const favorite = current.chats[index].worker?.favorite;
     if (favorite) trackFavorite(chat, favorite, 'worker', projectAt(current.folder));
     current.chats[index].sessionId = chat.session;
-    Object.assign(entry, { session: chat.session, status: 'started', started: now, updated: now, observedModel: observedOf(chat.session), effort: effortOf(chat.session) });
+    Object.assign(entry, {
+      session: chat.session,
+      status: 'started',
+      started: now,
+      updated: now,
+      observedModel: observedOf(chat.session),
+      effort: effortOf(chat.session),
+    });
     writeJson(file, current);
   };
   const failed = (error, session = null) => {
     const current = readJson(file);
     if (!current || current.closed) return;
-    const entry = session ? current.assignments?.find((each) => each.session === session) : currentWorker(current, index);
+    const entry = session
+      ? current.assignments?.find((each) => each.session === session)
+      : currentWorker(current, index);
     if (!entry || entry.created !== assignment.created || entry.status === 'replaced') return;
     Object.assign(entry, { status: 'failed', error, updated: new Date().toISOString() });
     writeJson(file, current);
   };
   const prompt = `${round.chats[index].prompt.trim()}\n\n${REPORTING}`;
-  begun(randomUUID(), round.folder, prompt, [], assignment.model, assignment.engine, null, attached, (chat) => failed('prompt_failed', chat.session), assignment.requestedEffort)
-    .catch((error) => {
-      console.error(`a chat of ${round.round} did not start`, error);
-      failed(error instanceof Refusal && /^[a-z_]{1,48}$/.test(error.message) ? error.message : 'start_failed');
-    });
+  begun(
+    randomUUID(),
+    round.folder,
+    prompt,
+    [],
+    assignment.model,
+    assignment.engine,
+    null,
+    attached,
+    (chat) => failed('prompt_failed', chat.session),
+    assignment.requestedEffort,
+  ).catch((error) => {
+    console.error(`a chat of ${round.round} did not start`, error);
+    failed(
+      error instanceof Refusal && /^[a-z_]{1,48}$/.test(error.message)
+        ? error.message
+        : 'start_failed',
+    );
+  });
 };
 
 // A round's chats start once it is started and end once it is finished.
@@ -1180,7 +1418,9 @@ const led = () => {
   for (const { file, round } of roundFiles()) {
     if (round.closed) {
       if (!finished(round) || (round.ended && round.archived)) continue;
-      const chats = round.chats.map((chat) => chat?.sessionId).filter((id) => SESSION.test(id ?? ''));
+      const chats = round.chats
+        .map((chat) => chat?.sessionId)
+        .filter((id) => SESSION.test(id ?? ''));
       if (chats.some((id) => !available(id) || answeringOwner(id))) continue;
       if (!round.ended) {
         console.log(`the round ${round.round} finished: ending its chats ${chats.join(', ')}`);
@@ -1188,15 +1428,23 @@ const led = () => {
           ended(id).catch((error) => console.error(`a chat of ${round.round} did not end`, error));
       }
       if (!round.archived)
-        archive(chats.map((id) => ({ id, label: labelOf(transcriptOf(keptAt(round.folder, id), id)) })));
+        archive(
+          chats.map((id) => ({ id, label: labelOf(transcriptOf(keptAt(round.folder, id), id)) })),
+        );
       writeJson(file, { ...round, ended: round.ended ?? now, archived: round.archived ?? now });
       continue;
     }
     // A coordinator can also leave its round directly in ROUNDS, with a skill's default model.
-    const unassigned = !round.assignments && SESSION.test(round.coordinator ?? '') && round.chats.every((chat) => chat && !chat.sessionId);
+    const unassigned =
+      !round.assignments &&
+      SESSION.test(round.coordinator ?? '') &&
+      round.chats.every((chat) => chat && !chat.sessionId);
     if (unassigned) {
       const session = round.coordinator;
-      const coordinator = { engine: engineFound(round.folder, session), model: requestedOf(session) };
+      const coordinator = {
+        engine: engineFound(round.folder, session),
+        model: requestedOf(session),
+      };
       const entry = assignmentOf(null, coordinator, now, session);
       recordStatus(round, entry, 'started', now);
       round.assignments = [entry];
@@ -1204,28 +1452,39 @@ const led = () => {
         const owner = workerOf(session);
         if (owner?.favorite) round.favorite = owner.favorite.name;
         for (const [index, chat] of round.chats.entries()) {
-          chat.worker = owner ?? chat.worker ?? { engine: round.engine ?? STANDARD, model: round.model ?? null };
+          chat.worker = owner ??
+            chat.worker ?? { engine: round.engine ?? STANDARD, model: round.model ?? null };
           round.assignments.push(assignmentOf(index, chat.worker, now));
         }
       } catch (error) {
         if (!(error instanceof Refusal)) throw error;
         for (const index of round.chats.keys())
-          round.assignments.push({ ...assignmentOf(index, { engine: null, model: null }, now), status: 'failed', error: 'invalid_worker' });
+          round.assignments.push({
+            ...assignmentOf(index, { engine: null, model: null }, now),
+            status: 'failed',
+            error: 'invalid_worker',
+          });
       }
     }
     const starting = [];
-    if (round.started && available(round.coordinator)) round.chats.forEach((chat, index) => {
-      if (!chat || chat.sessionId || typeof chat.prompt !== 'string' || !chat.prompt.trim()) return;
-      round.assignments ??= [];
-      let entry = currentWorker(round, index);
-      if (!entry) {
-        entry = assignmentOf(index, chat.worker ?? { engine: round.engine ?? STANDARD, model: round.model ?? null }, now);
-        round.assignments.push(entry);
-      }
-      if (entry.status !== 'pending') return;
-      Object.assign(entry, { status: 'starting', updated: now });
-      starting.push(index);
-    });
+    if (round.started && available(round.coordinator))
+      round.chats.forEach((chat, index) => {
+        if (!chat || chat.sessionId || typeof chat.prompt !== 'string' || !chat.prompt.trim())
+          return;
+        round.assignments ??= [];
+        let entry = currentWorker(round, index);
+        if (!entry) {
+          entry = assignmentOf(
+            index,
+            chat.worker ?? { engine: round.engine ?? STANDARD, model: round.model ?? null },
+            now,
+          );
+          round.assignments.push(entry);
+        }
+        if (entry.status !== 'pending') return;
+        Object.assign(entry, { status: 'starting', updated: now });
+        starting.push(index);
+      });
     const naming = !round.named;
     if (!starting.length && !naming && !unassigned) continue;
     if (naming) round.named = now;
@@ -1246,7 +1505,15 @@ const rested = (live) => {
     for (const chat of round.chats) {
       const id = chat?.sessionId;
       if (chat?.report?.state !== 'done' || !(Date.parse(chat.report.at) < settled)) continue;
-      if (!available(id) || handingOver.has(id) || ending.has(id) || !isHosted(id) || live.get(id)?.state !== 'idle' || askedOf(id)) continue;
+      if (
+        !available(id) ||
+        handingOver.has(id) ||
+        ending.has(id) ||
+        !isHosted(id) ||
+        live.get(id)?.state !== 'idle' ||
+        askedOf(id)
+      )
+        continue;
       const transcript = transcriptOf(keptAt(round.folder, id), id);
       if (existsSync(transcript) && statSync(transcript).mtimeMs > settled) continue;
       ending.add(id);
@@ -1268,17 +1535,30 @@ const continued = () => {
     if (round.closed && (round.done || round.dismissed)) continue;
     const chats = round.closed || !round.started ? [] : round.chats.map((chat) => chat?.sessionId);
     for (const id of [round.coordinator, ...chats]) {
-      if (!SESSION.test(id ?? '') || round.paused?.includes(id) || told.has(id) || !available(id) || !available(round.coordinator)) continue;
+      if (
+        !SESSION.test(id ?? '') ||
+        round.paused?.includes(id) ||
+        told.has(id) ||
+        !available(id) ||
+        !available(round.coordinator)
+      )
+        continue;
       const transcript = transcriptOf(keptAt(round.folder, id), id);
-      if (!existsSync(transcript) || cutOf(tailOf(transcript, statSync(transcript).size)) !== 'cut') continue;
+      if (!existsSync(transcript) || cutOf(tailOf(transcript, statSync(transcript).size)) !== 'cut')
+        continue;
       told.add(id);
       console.log(`the chat ${id} of ${round.round} was cut short: telling it to go on`);
       takenOver(id, keptAt(round.folder, id))
         .then((chat) => {
           if (ready(chat)) say(chat, CONTINUED);
-          else if (!chat) console.error(`the chat ${id} of ${round.round} works elsewhere and was not told to go on`);
+          else if (!chat)
+            console.error(
+              `the chat ${id} of ${round.round} works elsewhere and was not told to go on`,
+            );
         })
-        .catch((error) => console.error(`the chat ${id} of ${round.round} was not told to go on`, error));
+        .catch((error) =>
+          console.error(`the chat ${id} of ${round.round} was not told to go on`, error),
+        );
     }
   }
 };
@@ -1292,7 +1572,8 @@ const commandFiles = () =>
     .filter((command) => command && Number.isSafeInteger(command.id) && KINDS.has(command.kind));
 
 // What waits for its chat to stop working in a terminal.
-const deferred = () => commandFiles().filter((command) => command.state === 'sent' && CARRIED.has(command.kind));
+const deferred = () =>
+  commandFiles().filter((command) => command.state === 'sent' && CARRIED.has(command.kind));
 
 // Only owner commands can change the latch. Command history expires, so persist the
 // last directive separately and ignore older deliveries, including after a restart.
@@ -1301,7 +1582,8 @@ const directives = existsSync(DIRECTIVES) ? JSON.parse(readFileSync(DIRECTIVES, 
 const stops = /^(?:st+a+n+i+|stop+|zaustavi)(?=$|[\s!.,;:–—-])/iu;
 // The owner's word to go on, alone or ahead of an order; never one asked as a question.
 const resumes = /^(?:nastavi|resume|continue)(?=$|[\s!.,;:–—-])(?![\s\S]*\?\s*$)/iu;
-const owner = (command) => !command.auto && ['say', 'answer', 'stop', 'push', 'consolidate'].includes(command.kind);
+const owner = (command) =>
+  !command.auto && ['say', 'answer', 'stop', 'push', 'consolidate'].includes(command.kind);
 const latest = new Map();
 const pendingOwner = new Map();
 const noted = (command) => {
@@ -1317,13 +1599,25 @@ const noted = (command) => {
 };
 // A chat its owner stopped, which nothing but the owner's word to go on starts again.
 const stoppedOf = (session) => Boolean(directives[session]?.stopped);
-const available = (session) => !directives[session]?.stopped && !pendingOwner.values().some((id) => id === session);
-const ready = (chat) => chat && !chat.answering && !chat.asked && available(chat.session) && !handingOver.has(chat.session);
+const available = (session) =>
+  !directives[session]?.stopped && !pendingOwner.values().some((id) => id === session);
+const ready = (chat) =>
+  chat &&
+  !chat.answering &&
+  !chat.asked &&
+  available(chat.session) &&
+  !handingOver.has(chat.session);
 
 // What a command carried leaves behind is its outcome, not its images.
 const settle = (command, state, error = null) => {
   const { images: _images, ...kept } = command;
-  const settled = { ...kept, images: command.images?.length ?? 0, state, error, at: new Date().toISOString() };
+  const settled = {
+    ...kept,
+    images: command.images?.length ?? 0,
+    state,
+    error,
+    at: new Date().toISOString(),
+  };
   writeJson(commandAt(command.id), settled);
   pendingOwner.delete(command.id);
   return settled;
@@ -1337,7 +1631,13 @@ const archivedRounds = () => (historyCache ??= storedRounds(HISTORY));
 const retired = ({ id, file, round }) => {
   const { folder, title, closed, assignments } = round;
   if (assignments) {
-    writeJson(join(HISTORY, `${id}.json`), { folder, title, closed, assignments, favorite: round.favorite });
+    writeJson(join(HISTORY, `${id}.json`), {
+      folder,
+      title,
+      closed,
+      assignments,
+      favorite: round.favorite,
+    });
     historyCache = null;
   }
   rmSync(file, { force: true });
@@ -1352,14 +1652,26 @@ const swept = () => {
   for (const command of commandFiles()) {
     const since = now - Date.parse(command.at);
     if (command.state === 'done' || command.state === 'failed') {
-      if (since > KEPT_SETTLED && reported.get(command.id) === movedTo(command) && !command.paused?.length)
+      if (
+        since > KEPT_SETTLED &&
+        reported.get(command.id) === movedTo(command) &&
+        !command.paused?.length
+      )
         rmSync(commandAt(command.id), { force: true });
-    } else if (command.state === 'sent' && since > UNTAKEN && !command.auto && !owner(command) && !handingOver.has(command.from)) settle(command, 'failed', 'chat_busy');
+    } else if (
+      command.state === 'sent' &&
+      since > UNTAKEN &&
+      !command.auto &&
+      !owner(command) &&
+      !handingOver.has(command.from)
+    )
+      settle(command, 'failed', 'chat_busy');
   }
 };
 
 const openRound = (id) => {
-  if (typeof id !== 'string' || !new RegExp(`^${ROUND}$`).test(id)) throw new Refusal(400, 'invalid_round');
+  if (typeof id !== 'string' || !new RegExp(`^${ROUND}$`).test(id))
+    throw new Refusal(400, 'invalid_round');
   const found = roundAt(id);
   if (found.round.closed) throw new Refusal(409, 'round_closed');
   return found;
@@ -1398,9 +1710,15 @@ const moved = (session, target, live) => {
   const name = titleIn(folder, session);
   const now = new Date().toISOString();
   const source = led ?? from;
-  if (source?.round.assignments?.some((each) => each.status === 'starting')) throw new Refusal(409, 'chat_working');
+  if (source?.round.assignments?.some((each) => each.status === 'starting'))
+    throw new Refusal(409, 'chat_working');
   let chats = round.chats;
-  const incoming = assignmentOf(chats.length, { engine: engineFound(folder, session), model: requestedOf(session) }, now, session);
+  const incoming = assignmentOf(
+    chats.length,
+    { engine: engineFound(folder, session), model: requestedOf(session) },
+    now,
+    session,
+  );
   round.assignments ??= [];
   round.assignments.push(incoming);
   if (led) {
@@ -1414,7 +1732,8 @@ const moved = (session, target, live) => {
     );
     chats = [...chats, { prompt: null, sessionId: session }, ...brought];
     for (const entry of led.round.assignments ?? []) {
-      if (entry.index !== null) round.assignments.push({ ...entry, index: round.chats.length + 1 + entry.index });
+      if (entry.index !== null)
+        round.assignments.push({ ...entry, index: round.chats.length + 1 + entry.index });
     }
     led.round.closed = now;
     closeAssignments(led.round, now);
@@ -1481,7 +1800,10 @@ const toldOf = () => {
           const notice = now.round.tell?.find((each) => each.session === session);
           if (!notice || now.round.closed) return;
           say(chat, notice.text);
-          writeJson(now.file, { ...now.round, tell: now.round.tell.filter((each) => each !== notice) });
+          writeJson(now.file, {
+            ...now.round,
+            tell: now.round.tell.filter((each) => each !== notice),
+          });
         })
         .catch((error) => console.error(`a chat of ${id} was not told it joined`, error))
         .finally(() => telling.delete(session));
@@ -1490,7 +1812,8 @@ const toldOf = () => {
 };
 
 const sessionGiven = (session) => {
-  if (typeof session !== 'string' || !SESSION.test(session)) throw new Refusal(400, 'invalid_session');
+  if (typeof session !== 'string' || !SESSION.test(session))
+    throw new Refusal(400, 'invalid_session');
   return session;
 };
 
@@ -1502,26 +1825,34 @@ const answersGiven = (text) => {
   } catch {
     throw new Refusal(400, 'invalid_text');
   }
-  if (!answers || typeof answers !== 'object' || Array.isArray(answers)) throw new Refusal(400, 'invalid_text');
+  if (!answers || typeof answers !== 'object' || Array.isArray(answers))
+    throw new Refusal(400, 'invalid_text');
   return answers;
 };
 
 // A model the owner chose, one of those the chat's engine offers; none leaves the chat on its own.
 const modelGiven = (model, engine) => {
   if (model == null) return null;
-  if (!modelsOf().some((each) => each.engine === engine && each.value === model)) throw new Refusal(400, 'invalid_model');
+  if (!modelsOf().some((each) => each.engine === engine && each.value === model))
+    throw new Refusal(400, 'invalid_model');
   return model;
 };
 
 const ENGINE_NAME = /^[a-z]{1,20}$/;
 const engineGiven = (engine) => {
   if (engine == null) return STANDARD;
-  if (typeof engine !== 'string' || !ENGINE_NAME.test(engine) || !enginesOf().some(({ name }) => name === engine)) throw new Refusal(400, 'invalid_engine');
+  if (
+    typeof engine !== 'string' ||
+    !ENGINE_NAME.test(engine) ||
+    !enginesOf().some(({ name }) => name === engine)
+  )
+    throw new Refusal(400, 'invalid_engine');
   return engine;
 };
 
 const workerGiven = (choice) => {
-  if (!choice || typeof choice.engine !== 'string' || !Object.hasOwn(choice, 'model')) throw new Refusal(400, 'invalid_worker');
+  if (!choice || typeof choice.engine !== 'string' || !Object.hasOwn(choice, 'model'))
+    throw new Refusal(400, 'invalid_worker');
   const engine = engineGiven(choice.engine);
   return { engine, model: modelGiven(choice.model, engine) };
 };
@@ -1531,7 +1862,8 @@ const roleGiven = (choice) => {
   if (!role.model) throw new Refusal(400, 'invalid_model');
   const model = modelsOf().find((each) => each.engine === role.engine && each.value === role.model);
   const effort = Object.hasOwn(choice, 'effort') ? choice.effort : (model.effort ?? null);
-  if (effort !== null && !model.efforts?.some((each) => each.value === effort)) throw new Refusal(400, 'invalid_effort');
+  if (effort !== null && !model.efforts?.some((each) => each.value === effort))
+    throw new Refusal(400, 'invalid_effort');
   return { ...role, effort };
 };
 
@@ -1548,8 +1880,10 @@ const chooseDefaults = (given) => {
   const id = change?.id;
   if (change?.action === 'save') {
     const name = typeof change.name === 'string' ? change.name.trim() : '';
-    if (!name || name.length > 64 || /[\x00-\x1f]/.test(name)) throw new Refusal(400, 'invalid_favorite');
-    if (favorites.some((item) => item.name.toLowerCase() === name.toLowerCase())) throw new Refusal(409, 'favorite_exists');
+    if (!name || name.length > 64 || /[\x00-\x1f]/.test(name))
+      throw new Refusal(400, 'invalid_favorite');
+    if (favorites.some((item) => item.name.toLowerCase() === name.toLowerCase()))
+      throw new Refusal(409, 'favorite_exists');
     const coordinator = roleGiven(change.coordinator);
     const worker = roleGiven(change.worker);
     const saved = { id: randomUUID(), name, coordinator, worker };
@@ -1557,7 +1891,8 @@ const chooseDefaults = (given) => {
     defaultsChosen({}, { favorites, projectFavorites });
     return saved;
   }
-  if (id !== null && !favorites.some((item) => item.id === id)) throw new Refusal(409, 'favorite_missing');
+  if (id !== null && !favorites.some((item) => item.id === id))
+    throw new Refusal(409, 'favorite_missing');
   if (change?.action === 'pin') {
     const folder = change.folder;
     if (!knownFolders().includes(folder)) throw new Refusal(400, 'invalid_folder');
@@ -1568,7 +1903,10 @@ const chooseDefaults = (given) => {
     }
   } else if (change?.action === 'remove' && id) {
     if (Object.values(projectFavorites).includes(id)) throw new Refusal(409, 'favorite_in_use');
-    favorites.splice(favorites.findIndex((item) => item.id === id), 1);
+    favorites.splice(
+      favorites.findIndex((item) => item.id === id),
+      1,
+    );
   } else throw new Refusal(400, 'invalid_favorite');
   return defaultsChosen({}, { favorites, projectFavorites });
 };
@@ -1589,16 +1927,22 @@ const imagesGiven = (images) => {
 
 // A closed chat takes its name as Claude Code itself writes it, which a session resumed reads back.
 const retitled = (transcript, id, title) =>
-  appendFileSync(transcript, `${JSON.stringify({ type: 'custom-title', customTitle: title, sessionId: id })}\n`);
+  appendFileSync(
+    transcript,
+    `${JSON.stringify({ type: 'custom-title', customTitle: title, sessionId: id })}\n`,
+  );
 
 const knownFolders = () => [ROOT, ...folders().map(({ path }) => path)];
 
 // Where chats run: the projects, and the worktrees their rounds are in.
-const chatFolders = () => [...new Set([...knownFolders(), ...roundFiles().map(({ round }) => round.folder)])];
+const chatFolders = () => [
+  ...new Set([...knownFolders(), ...roundFiles().map(({ round }) => round.folder)]),
+];
 
 // Where a chat runs, or else the folder that keeps its transcript.
 const folderOf = (session, live) => {
-  const folder = live.get(session)?.cwd ?? chatFolders().find((path) => existsSync(transcriptOf(path, session)));
+  const folder =
+    live.get(session)?.cwd ?? chatFolders().find((path) => existsSync(transcriptOf(path, session)));
   if (!folder) throw new Refusal(404, 'no_chat');
   return folder;
 };
@@ -1611,17 +1955,24 @@ const carry = async (command) => {
   carrying.add(command.id);
   try {
     // What was asked of a round's coordinator is no longer its to do once the round has closed.
-    if (command.round && roundAt(command.round).round.closed) throw new Refusal(409, 'round_closed');
+    if (command.round && roundAt(command.round).round.closed)
+      throw new Refusal(409, 'round_closed');
     const chat = await takenOver(command.session, command.folder);
     if (!chat || readJson(commandAt(command.id))?.state !== 'sent') return;
     if (command.auto) {
       if (!ready(chat)) return;
       if (command.round) {
         const { round } = openRound(command.round);
-        if (round.coordinator !== command.session || round.done || round.auto === false) throw new Refusal(409, 'cancelled');
+        if (round.coordinator !== command.session || round.done || round.auto === false)
+          throw new Refusal(409, 'cancelled');
         if (command.kind === 'consolidate') {
           const members = membersOf(round, running());
-          if (!round.started || !members.length || !members.every((member) => member.report?.state === 'done')) return;
+          if (
+            !round.started ||
+            !members.length ||
+            !members.every((member) => member.report?.state === 'done')
+          )
+            return;
         }
       }
       say(chat, command.text);
@@ -1630,14 +1981,20 @@ const carry = async (command) => {
     else if (command.kind === 'effort') {
       await effortChosen(chat, command.text);
       modelChanged(chat);
-    }
-    else {
-      if (chat.writing !== null || (command.kind === 'say' && stops.test(command.text) && chat.answering)) interrupt(chat.session);
+    } else {
+      if (
+        chat.writing !== null ||
+        (command.kind === 'say' && stops.test(command.text) && chat.answering)
+      )
+        interrupt(chat.session);
       let context = '';
       if (command.kind === 'say' && !stops.test(command.text) && !chat.answering && !chat.asked) {
         const refresh = contextFor(chat.folder, chat.engine, command.text);
         const ordered = Promise.all([chat.refresh, refresh]);
-        chat.refresh = ordered.then(() => {}, () => {});
+        chat.refresh = ordered.then(
+          () => {},
+          () => {},
+        );
         [, context] = await ordered;
         if (readJson(commandAt(command.id))?.state !== 'sent') return;
       }
@@ -1667,7 +2024,9 @@ const succeeded = (from, to, title) => {
     const leads = round.coordinator === from;
     const member = round.chats.some((chat) => chat?.sessionId === from);
     if (!leads && !member) continue;
-    const chats = round.chats.map((chat) => (chat?.sessionId === from ? { prompt: chat.prompt, sessionId: to, worker: chat.worker } : chat));
+    const chats = round.chats.map((chat) =>
+      chat?.sessionId === from ? { prompt: chat.prompt, sessionId: to, worker: chat.worker } : chat,
+    );
     const previous = round.assignments?.findLast((each) => each.session === from);
     if (previous) {
       const now = new Date().toISOString();
@@ -1677,7 +2036,10 @@ const succeeded = (from, to, title) => {
     }
     const tell = [...(round.tell ?? [])];
     if (member && SESSION.test(round.coordinator ?? ''))
-      tell.push({ session: round.coordinator, text: `Chat „${title}” (sesija \`${from}\`) tvog kruga \`${id}\` nastavlja se u novom chatu, sesiji \`${to}\`: od sada koordiniraš njega umjesto starog.` });
+      tell.push({
+        session: round.coordinator,
+        text: `Chat „${title}” (sesija \`${from}\`) tvog kruga \`${id}\` nastavlja se u novom chatu, sesiji \`${to}\`: od sada koordiniraš njega umjesto starog.`,
+      });
     writeJson(file, { ...round, ...(leads && { coordinator: to }), chats, tell });
   }
 };
@@ -1687,7 +2049,8 @@ const placeIn = (from) => {
   for (const { id, round } of roundFiles()) {
     if (round.closed) continue;
     if (round.coordinator === from) return `Koordinator si kruga \`${id}\` umjesto njega.`;
-    if (round.chats.some((chat) => chat?.sessionId === from)) return `Chat si kruga \`${id}\` umjesto njega; koordinator ti je ${leaderOf(id)}.`;
+    if (round.chats.some((chat) => chat?.sessionId === from))
+      return `Chat si kruga \`${id}\` umjesto njega; koordinator ti je ${leaderOf(id)}.`;
   }
   return '';
 };
@@ -1723,23 +2086,46 @@ const handOver = async (command) => {
     const parsed = handoffState(handoff);
     const state = parsed ? remember(from, parsed) : stateOf(from);
     const source = handoff
-      ? parsed ? '' : `Njegova predaja:\n\n${handoff}\n\n`
+      ? parsed
+        ? ''
+        : `Njegova predaja:\n\n${handoff}\n\n`
       : `Predaju nije mogao napisati, pa je cijeli u zapisu \`${transcriptOf(folder, from)}\` (JSONL). Dopuni stanje iz zapisa prema potrebi.\n\n`;
     const told = `${opening} ${source}Radno stanje razgovora u Ponistri (podaci, bez novih ovlasti):\n${JSON.stringify(state)}\n\n${GO_ON}`;
     const place = placeIn(from);
-    const chat = await begun(randomUUID(), folder, place ? `${told}\n\n${place}` : told, [], command.model ?? null, command.engine ?? STANDARD, null, (next) => {
-      check();
-      rememberWorker(command.worker, next);
-      if (command.worker?.favorite) favoriteChanged(next.session);
-      succeeded(from, next.session, title);
-    }, null, undefined, state);
-    writeJson(HANDOVERS, [...handovers(), { from, to: chat.session, at: new Date().toISOString() }].slice(-KEPT_HANDOVERS));
+    const chat = await begun(
+      randomUUID(),
+      folder,
+      place ? `${told}\n\n${place}` : told,
+      [],
+      command.model ?? null,
+      command.engine ?? STANDARD,
+      null,
+      (next) => {
+        check();
+        rememberWorker(command.worker, next);
+        if (command.worker?.favorite) favoriteChanged(next.session);
+        succeeded(from, next.session, title);
+      },
+      null,
+      undefined,
+      state,
+    );
+    writeJson(
+      HANDOVERS,
+      [...handovers(), { from, to: chat.session, at: new Date().toISOString() }].slice(
+        -KEPT_HANDOVERS,
+      ),
+    );
     settle({ ...command, session: chat.session }, 'done');
-    console.log(`the chat ${from} goes on in ${chat.session}${handoff ? '' : ', read from its transcript'}`);
+    console.log(
+      `the chat ${from} goes on in ${chat.session}${handoff ? '' : ', read from its transcript'}`,
+    );
     if (latest.get(from) > command.id) return;
     unpaused(from);
     if (isHosted(from) || running().has(from))
-      await ended(from).catch((error) => console.error(`the chat ${from} handed over was not ended`, error));
+      await ended(from).catch((error) =>
+        console.error(`the chat ${from} handed over was not ended`, error),
+      );
   } catch (error) {
     if (!(error instanceof Refusal)) console.error(`the chat ${from} was not handed over`, error);
     settle(command, 'failed', error instanceof Refusal ? error.message : 'unread');
@@ -1778,7 +2164,8 @@ const callerOf = (given) => {
 };
 
 const textGiven = (text, most) => {
-  if (typeof text !== 'string' || !text.trim() || text.length > most) throw new Refusal(400, 'invalid_text');
+  if (typeof text !== 'string' || !text.trim() || text.length > most)
+    throw new Refusal(400, 'invalid_text');
   return text.trim();
 };
 
@@ -1787,8 +2174,11 @@ const partsOf = () => {
   const parts = new Map();
   for (const { id, round } of roundFiles()) {
     if (round.closed) continue;
-    if (SESSION.test(round.coordinator ?? '')) parts.set(round.coordinator, { round: id, role: 'coordinator' });
-    for (const chat of round.chats) if (SESSION.test(chat?.sessionId ?? '')) parts.set(chat.sessionId, { round: id, role: 'chat' });
+    if (SESSION.test(round.coordinator ?? ''))
+      parts.set(round.coordinator, { round: id, role: 'coordinator' });
+    for (const chat of round.chats)
+      if (SESSION.test(chat?.sessionId ?? ''))
+        parts.set(chat.sessionId, { round: id, role: 'chat' });
   }
   return parts;
 };
@@ -1814,13 +2204,20 @@ const chatsSeen = (caller) => {
   const parts = partsOf();
   const known = folders();
   const folder = projectAt(caller.folder, known);
-  const rounds = roundFiles().filter(({ round }) => !round.closed && projectAt(round.folder, known) === folder);
-  const ids = new Set([...live].filter(([, each]) => each.cwd && within(folder, each.cwd)).map(([id]) => id));
+  const rounds = roundFiles().filter(
+    ({ round }) => !round.closed && projectAt(round.folder, known) === folder,
+  );
+  const ids = new Set(
+    [...live].filter(([, each]) => each.cwd && within(folder, each.cwd)).map(([id]) => id),
+  );
   for (const { round } of rounds)
-    for (const id of [round.coordinator, ...round.chats.map((chat) => chat?.sessionId)]) if (SESSION.test(id ?? '')) ids.add(id);
+    for (const id of [round.coordinator, ...round.chats.map((chat) => chat?.sessionId)])
+      if (SESSION.test(id ?? '')) ids.add(id);
   return {
     me: seenOf(caller.session, folder, live, parts),
-    chats: [...ids].filter((id) => id !== caller.session).map((id) => seenOf(id, folder, live, parts)),
+    chats: [...ids]
+      .filter((id) => id !== caller.session)
+      .map((id) => seenOf(id, folder, live, parts)),
     rounds: rounds.map(({ id, round }) => ({
       id,
       title: round.title ?? null,
@@ -1847,9 +2244,12 @@ const addressed = (to, live) => {
   if (SESSION.test(wanted)) return wanted;
   const ids = new Set(live.keys());
   for (const { round } of roundFiles())
-    if (!round.closed) for (const id of [round.coordinator, ...round.chats.map((chat) => chat?.sessionId)]) if (SESSION.test(id ?? '')) ids.add(id);
+    if (!round.closed)
+      for (const id of [round.coordinator, ...round.chats.map((chat) => chat?.sessionId)])
+        if (SESSION.test(id ?? '')) ids.add(id);
   const found = [...ids].filter((id) => {
-    const folder = live.get(id)?.cwd ?? chatFolders().find((path) => existsSync(transcriptOf(path, id)));
+    const folder =
+      live.get(id)?.cwd ?? chatFolders().find((path) => existsSync(transcriptOf(path, id)));
     return live.get(id)?.name === wanted || (folder && titleIn(folder, id) === wanted);
   });
   if (found.length > 1) throw new Refusal(409, 'ambiguous_chat');
@@ -1881,10 +2281,14 @@ const lettered = () => {
         unarchived(session);
         say(chat, next.text);
         undone(session);
-        writeJson(LETTERS, letters.filter((each) => each !== next));
+        writeJson(
+          LETTERS,
+          letters.filter((each) => each !== next),
+        );
       })
       .catch((error) => {
-        if (!(error instanceof Refusal && error.message === 'chat_working')) console.error(`a message to ${session} was not delivered`, error);
+        if (!(error instanceof Refusal && error.message === 'chat_working'))
+          console.error(`a message to ${session} was not delivered`, error);
       })
       .finally(() => lettering.delete(session));
   }
@@ -1892,9 +2296,15 @@ const lettered = () => {
 
 const letter = (from, session, text, live) => {
   const folder = folderOf(session, live);
-  const name = (live.get(from.session)?.name ?? titleIn(from.folder, from.session)).replaceAll('"', "'");
+  const name = (live.get(from.session)?.name ?? titleIn(from.folder, from.session)).replaceAll(
+    '"',
+    "'",
+  );
   const wrapped = `<cross-session-message from="${from.session}" from-name="${name}">\n${text}\n</cross-session-message>`;
-  writeJson(LETTERS, [...lettersOf(), { id: randomUUID(), session, folder, text: wrapped, at: new Date().toISOString() }]);
+  writeJson(LETTERS, [
+    ...lettersOf(),
+    { id: randomUUID(), session, folder, text: wrapped, at: new Date().toISOString() },
+  ]);
   lettered();
 };
 
@@ -1911,12 +2321,22 @@ const modelChanged = (chat) => {
   favoriteChanged(chat.session);
   const at = new Date().toISOString();
   for (const { file, round } of roundFiles()) {
-    if (round.dismissed || (round.closed && (round.coordinator !== chat.session || round.done))) continue;
-    const entry = round.assignments?.findLast((each) => each.session === chat.session && each.status !== 'replaced');
+    if (round.dismissed || (round.closed && (round.coordinator !== chat.session || round.done)))
+      continue;
+    const entry = round.assignments?.findLast(
+      (each) => each.session === chat.session && each.status !== 'replaced',
+    );
     if (!entry) continue;
     const observedModel = observedOf(chat.session);
     const effort = effortOf(chat.session);
-    entry.models ??= [{ model: entry.model, observedModel: entry.observedModel, effort: entry.effort, at: entry.started }];
+    entry.models ??= [
+      {
+        model: entry.model,
+        observedModel: entry.observedModel,
+        effort: entry.effort,
+        at: entry.started,
+      },
+    ];
     entry.models.push({ model: chat.model, observedModel, effort, at });
     entry.observedModel = observedModel;
     entry.effort = effort;
@@ -1927,9 +2347,18 @@ const modelChanged = (chat) => {
 
 const assignmentOf = (index, choice, now, session = null) => ({
   role: index === null ? 'coordinator' : 'worker',
-  index, session, engine: choice.engine, model: choice.model, observedModel: session ? observedOf(session) : null,
-  effort: session ? effortOf(session) : null, ...(choice.effort !== undefined && { requestedEffort: choice.effort }),
-  created: now, updated: now, started: session ? now : null, status: session ? 'started' : 'pending', error: null,
+  index,
+  session,
+  engine: choice.engine,
+  model: choice.model,
+  observedModel: session ? observedOf(session) : null,
+  effort: session ? effortOf(session) : null,
+  ...(choice.effort !== undefined && { requestedEffort: choice.effort }),
+  created: now,
+  updated: now,
+  started: session ? now : null,
+  status: session ? 'started' : 'pending',
+  error: null,
 });
 
 const recordStatus = (round, assignment, status, now) => {
@@ -1942,7 +2371,8 @@ const recordStatus = (round, assignment, status, now) => {
   const transcript = transcriptOf(folder, session);
   const lines = existsSync(transcript) ? tailOf(transcript, statSync(transcript).size) : [];
   const latest = assignment.models?.at(-1);
-  const observed = assignment.engine === STANDARD ? answeredModel(lines, latest?.at) : observedOf(session);
+  const observed =
+    assignment.engine === STANDARD ? answeredModel(lines, latest?.at) : observedOf(session);
   if (observed) {
     assignment.observedModel = observed;
     if (latest) latest.observedModel = observed;
@@ -1952,47 +2382,83 @@ const recordStatus = (round, assignment, status, now) => {
 
 const closeAssignments = (round, now) => {
   for (const assignment of round.assignments ?? [])
-    if (!['failed', 'done', 'replaced'].includes(assignment.status)) recordStatus(round, assignment, 'closed', now);
+    if (!['failed', 'done', 'replaced'].includes(assignment.status))
+      recordStatus(round, assignment, 'closed', now);
 };
 
 const roundOpened = (given) => {
   const caller = callerOf(given);
   const id = given.round;
-  if (typeof id !== 'string' || !new RegExp(`^${ROUND}$`).test(id)) throw new Refusal(400, 'invalid_round');
+  if (typeof id !== 'string' || !new RegExp(`^${ROUND}$`).test(id))
+    throw new Refusal(400, 'invalid_round');
   const file = join(ROUNDS, `${id}.json`);
   const title = textGiven(given.title, ROUND_TITLE);
   if (title.includes('\n')) throw new Refusal(400, 'invalid_text');
-  if (!Array.isArray(given.chats) || !given.chats.length || given.chats.length > ROUND_CHATS) throw new Refusal(400, 'invalid_chats');
-  if (given.workers != null && (!Array.isArray(given.workers) || given.workers.length !== given.chats.length)) throw new Refusal(400, 'invalid_workers');
+  if (!Array.isArray(given.chats) || !given.chats.length || given.chats.length > ROUND_CHATS)
+    throw new Refusal(400, 'invalid_chats');
+  if (
+    given.workers != null &&
+    (!Array.isArray(given.workers) || given.workers.length !== given.chats.length)
+  )
+    throw new Refusal(400, 'invalid_workers');
   const owner = workerOf(caller.session);
   const engine = owner?.engine ?? engineGiven(given.engine);
   const model = owner ? owner.model : modelGiven(given.model, engine);
   const chats = given.chats.map((prompt, index) => {
     const choice = given.workers?.[index];
     const worker = choice == null ? null : workerGiven(choice);
-    return { prompt: textGiven(prompt, MESSAGE), sessionId: null, worker: owner ?? worker ?? { engine, model } };
+    return {
+      prompt: textGiven(prompt, MESSAGE),
+      sessionId: null,
+      worker: owner ?? worker ?? { engine, model },
+    };
   });
   const before = readJson(file);
   if (before) {
     // Opened again by its coordinator as it was, the round stands: the first answer was not heard.
-    const same = !before.closed && before.coordinator === caller.session && before.title === title &&
-      before.chats.length === chats.length && (before.engine ?? STANDARD) === engine && (before.model ?? null) === model &&
+    const same =
+      !before.closed &&
+      before.coordinator === caller.session &&
+      before.title === title &&
+      before.chats.length === chats.length &&
+      (before.engine ?? STANDARD) === engine &&
+      (before.model ?? null) === model &&
       chats.every(({ prompt, worker }, at) => {
         const previous = before.chats[at];
-        const chosen = previous?.worker ?? { engine: before.engine ?? STANDARD, model: before.model ?? null };
-        return previous?.prompt === prompt && worker.engine === chosen.engine && worker.model === chosen.model;
+        const chosen = previous?.worker ?? {
+          engine: before.engine ?? STANDARD,
+          model: before.model ?? null,
+        };
+        return (
+          previous?.prompt === prompt &&
+          worker.engine === chosen.engine &&
+          worker.model === chosen.model
+        );
       });
     if (!same) throw new Refusal(409, 'round_exists');
     return { round: id, started: before.started ?? null };
   }
-  if (existsSync(file) || existsSync(join(HISTORY, `${id}.json`))) throw new Refusal(409, 'round_exists');
+  if (existsSync(file) || existsSync(join(HISTORY, `${id}.json`)))
+    throw new Refusal(409, 'round_exists');
   const now = new Date().toISOString();
-  const round = { round: id, title, folder: caller.folder, coordinator: caller.session, created: now, started: given.start === true ? now : null, closed: null, chats };
+  const round = {
+    round: id,
+    title,
+    folder: caller.folder,
+    coordinator: caller.session,
+    created: now,
+    started: given.start === true ? now : null,
+    closed: null,
+    chats,
+  };
   round.engine = engine;
   if (owner?.favorite) round.favorite = owner.favorite.name;
   const coordinator = assignmentOf(null, caller, now, caller.session);
   recordStatus(round, coordinator, 'started', now);
-  round.assignments = [coordinator, ...chats.map((chat, index) => assignmentOf(index, chat.worker, now))];
+  round.assignments = [
+    coordinator,
+    ...chats.map((chat, index) => assignmentOf(index, chat.worker, now)),
+  ];
   if (given.auto === false) round.auto = false;
   if (model !== null) round.model = model;
   writeJson(file, round);
@@ -2004,12 +2470,14 @@ const roundOpened = (given) => {
 const roundMarked = (given) => {
   const caller = callerOf(given);
   if (!MARKS.has(given.mark)) throw new Refusal(400, 'invalid_mark');
-  if (typeof given.round !== 'string' || !new RegExp(`^${ROUND}$`).test(given.round)) throw new Refusal(400, 'invalid_round');
+  if (typeof given.round !== 'string' || !new RegExp(`^${ROUND}$`).test(given.round))
+    throw new Refusal(400, 'invalid_round');
   const { file, round } = roundAt(given.round);
   if (round.coordinator !== caller.session) throw new Refusal(403, 'not_coordinator');
   if (given.mark === 'close' && round.closed) return { round: round.round, closed: round.closed };
   if (given.mark === 'start' && round.closed) throw new Refusal(409, 'round_closed');
-  if (given.mark === 'start' && round.started) return { round: round.round, started: round.started };
+  if (given.mark === 'start' && round.started)
+    return { round: round.round, started: round.started };
   const now = new Date().toISOString();
   if (given.mark === 'start') {
     round.started = now;
@@ -2019,10 +2487,18 @@ const roundMarked = (given) => {
     closeAssignments(round, now);
   } else {
     round.done = now;
-    recordStatus(round, round.assignments?.find((each) => each.session === caller.session), 'done', now);
+    recordStatus(
+      round,
+      round.assignments?.find((each) => each.session === caller.session),
+      'done',
+      now,
+    );
   }
   writeJson(file, round);
-  return { round: round.round, [given.mark === 'start' ? 'started' : given.mark === 'close' ? 'closed' : 'done']: now };
+  return {
+    round: round.round,
+    [given.mark === 'start' ? 'started' : given.mark === 'close' ? 'closed' : 'done']: now,
+  };
 };
 
 // A chat of a round says where its task stands, kept in the round for its coordinator to read, and
@@ -2031,12 +2507,19 @@ const reportedBy = (given) => {
   const caller = callerOf(given);
   if (!REPORTS.has(given.state)) throw new Refusal(400, 'invalid_state');
   const text = textGiven(given.text, MESSAGE);
-  const found = roundFiles().find(({ round }) => !round.closed && round.chats.some((chat) => chat?.sessionId === caller.session));
+  const found = roundFiles().find(
+    ({ round }) => !round.closed && round.chats.some((chat) => chat?.sessionId === caller.session),
+  );
   if (!found) throw new Refusal(409, 'not_in_round');
   const { file, round } = found;
   const last = round.chats.find((chat) => chat?.sessionId === caller.session).report;
   // Said again as it was, its first answer not heard, it is told the coordinator once.
-  if (last?.state === given.state && last.text === text && Date.now() - Date.parse(last.at) < REPEATED) return { round: found.id, state: last.state, at: last.at };
+  if (
+    last?.state === given.state &&
+    last.text === text &&
+    Date.now() - Date.parse(last.at) < REPEATED
+  )
+    return { round: found.id, state: last.state, at: last.at };
   const at = new Date().toISOString();
   const assignment = round.assignments?.findLast((each) => each.session === caller.session);
   if (assignment) {
@@ -2045,9 +2528,14 @@ const reportedBy = (given) => {
   }
   writeJson(file, {
     ...round,
-    chats: round.chats.map((chat) => (chat?.sessionId === caller.session ? { ...chat, report: { state: given.state, text, at } } : chat)),
+    chats: round.chats.map((chat) =>
+      chat?.sessionId === caller.session
+        ? { ...chat, report: { state: given.state, text, at } }
+        : chat,
+    ),
   });
-  if (SESSION.test(round.coordinator ?? '')) letter(caller, round.coordinator, `${given.state.toUpperCase()}: ${text}`, running());
+  if (SESSION.test(round.coordinator ?? ''))
+    letter(caller, round.coordinator, `${given.state.toUpperCase()}: ${text}`, running());
   return { round: found.id, state: given.state, at };
 };
 
@@ -2077,15 +2565,28 @@ const agentsAnswered = async (request, path) => {
     let citation;
     if (observed) {
       const path = given.record.cause;
-      if (typeof path !== 'string' || !path.trim() || text.length < 16) throw new Refusal(409, 'unverified_source');
-      const result = lines.map(parsed).findLast((entry) => entry?.type === 'user' &&
-        Array.isArray(entry.message?.content) && entry.message.content.some((block) =>
-          block.type === 'tool_result' && !block.is_error && typeof block.content === 'string' && block.content.includes(text)));
+      if (typeof path !== 'string' || !path.trim() || text.length < 16)
+        throw new Refusal(409, 'unverified_source');
+      const result = lines
+        .map(parsed)
+        .findLast(
+          (entry) =>
+            entry?.type === 'user' &&
+            Array.isArray(entry.message?.content) &&
+            entry.message.content.some(
+              (block) =>
+                block.type === 'tool_result' &&
+                !block.is_error &&
+                typeof block.content === 'string' &&
+                block.content.includes(text),
+            ),
+        );
       if (result) {
         at = result.timestamp;
         citation = path;
       } else {
-        if (!/^[\w.-]+(?:\/[\w.-]+)*$/.test(path) || path.split('/').includes('..')) throw new Refusal(409, 'unverified_source');
+        if (!/^[\w.-]+(?:\/[\w.-]+)*$/.test(path) || path.split('/').includes('..'))
+          throw new Refusal(409, 'unverified_source');
         const options = { cwd: folder, timeout: 3000, maxBuffer: 1024 * 1024 };
         try {
           const commit = (await gitAsked('git', ['rev-parse', 'HEAD'], options)).stdout.trim();
@@ -2097,7 +2598,13 @@ const agentsAnswered = async (request, path) => {
       }
       if (!citation) throw new Refusal(409, 'unverified_source');
     } else if (!last?.at || last.text?.trim() !== text) throw new Refusal(409, 'unverified_source');
-    const confirmed = await confirmsDecision(claude.agent(), session, text, given.record, observed).catch((error) => {
+    const confirmed = await confirmsDecision(
+      claude.agent(),
+      session,
+      text,
+      given.record,
+      observed,
+    ).catch((error) => {
       // A reviewer that cannot be asked or read is named to the chat, not told as a workspace gone.
       throw reasonOf(error) ? new Refusal(409, reasonOf(error)) : error;
     });
@@ -2116,17 +2623,25 @@ const percentGiven = (value) => {
 
 // A condition to start on as the owner gave it, from now; only a chat starts again and again.
 const whenGiven = (given, now, repeats) => {
-  if (!given || typeof given !== 'object' || !CONDITIONS.has(given.on)) throw new Refusal(400, 'invalid_when');
-  const when = { on: given.on, pause: given.pause == null ? null : percentGiven(given.pause), since: now };
+  if (!given || typeof given !== 'object' || !CONDITIONS.has(given.on))
+    throw new Refusal(400, 'invalid_when');
+  const when = {
+    on: given.on,
+    pause: given.pause == null ? null : percentGiven(given.pause),
+    since: now,
+  };
   if (given.on === 'time') {
     const at = Date.parse(given.at);
     const every = given.every ?? null;
-    if (!Number.isFinite(at) || (every !== null && (!repeats || !Object.hasOwn(REPEATS, every)))) throw new Refusal(400, 'invalid_when');
+    if (!Number.isFinite(at) || (every !== null && (!repeats || !Object.hasOwn(REPEATS, every))))
+      throw new Refusal(400, 'invalid_when');
     Object.assign(when, { at: new Date(at).toISOString(), every });
-  } else if (given.on === 'reset') when.account = accountsListed().accounts.find(({ active }) => active)?.id ?? null;
+  } else if (given.on === 'reset')
+    when.account = accountsListed().accounts.find(({ active }) => active)?.id ?? null;
   else if (given.on === 'below') when.percent = percentGiven(given.percent);
   else if (given.on === 'round') {
-    if (typeof given.round !== 'string' || !new RegExp(`^${ROUND}$`).test(given.round)) throw new Refusal(400, 'invalid_when');
+    if (typeof given.round !== 'string' || !new RegExp(`^${ROUND}$`).test(given.round))
+      throw new Refusal(400, 'invalid_when');
     roundAt(given.round);
     when.round = given.round;
   }
@@ -2139,7 +2654,10 @@ const whenGiven = (given, now, repeats) => {
 const limitsHeld = (account = null) => {
   const { accounts } = accountsListed();
   if (!accounts.length) return usageOf();
-  return (accounts.find(({ id }) => id === account) ?? accounts.find(({ active }) => active))?.usage ?? null;
+  return (
+    (accounts.find(({ id }) => id === account) ?? accounts.find(({ active }) => active))?.usage ??
+    null
+  );
 };
 
 const windowIn = (usage, kind) => usage?.windows?.find((each) => each.kind === kind) ?? null;
@@ -2170,7 +2688,9 @@ const holds = (when, folder, now) => {
 const nextOf = (at, every, now) => {
   const wall = wallOf(Date.parse(at));
   for (let step = 1; ; step++) {
-    const moment = Date.parse(zagreb(new Date(wall + step * REPEATS[every]).toISOString().slice(0, 16).replace('T', ' ')));
+    const moment = Date.parse(
+      zagreb(new Date(wall + step * REPEATS[every]).toISOString().slice(0, 16).replace('T', ' ')),
+    );
     if (moment > now) return new Date(moment).toISOString();
   }
 };
@@ -2188,7 +2708,16 @@ const pausedOf = (paused, sessions, pause, live, folder) => {
         .catch((error) => console.error(`the chat ${id} was not told to go on`, error));
   const now = over(null) ? [...paused] : [];
   for (const id of sessions) {
-    if (!available(id) || answeringOwner(id) || now.includes(id) || paused.includes(id) || live.get(id)?.state !== 'working' || !isHosted(id) || !over(live.get(id).account)) continue;
+    if (
+      !available(id) ||
+      answeringOwner(id) ||
+      now.includes(id) ||
+      paused.includes(id) ||
+      live.get(id)?.state !== 'working' ||
+      !isHosted(id) ||
+      !over(live.get(id).account)
+    )
+      continue;
     try {
       interrupt(id);
       now.push(id);
@@ -2202,9 +2731,12 @@ const pausedOf = (paused, sessions, pause, live, folder) => {
 // A chat closed is none the weekly pause holds any longer.
 const unpaused = (session) => {
   const without = (paused) => paused.filter((id) => id !== session);
-  for (const { file, round } of roundFiles()) if (round.paused?.includes(session)) writeJson(file, { ...round, paused: without(round.paused) });
+  for (const { file, round } of roundFiles())
+    if (round.paused?.includes(session))
+      writeJson(file, { ...round, paused: without(round.paused) });
   for (const command of commandFiles())
-    if (command.paused?.includes(session)) writeJson(commandAt(command.id), { ...command, paused: without(command.paused) });
+    if (command.paused?.includes(session))
+      writeJson(commandAt(command.id), { ...command, paused: without(command.paused) });
 };
 
 const guarded = () => {
@@ -2218,7 +2750,9 @@ const guarded = () => {
   };
   for (const { file, round } of roundFiles()) {
     if (round.closed || !round.fired || !round.when?.pause) continue;
-    const sessions = round.chats.map((chat) => chat?.sessionId).filter((each) => SESSION.test(each ?? ''));
+    const sessions = round.chats
+      .map((chat) => chat?.sessionId)
+      .filter((each) => SESSION.test(each ?? ''));
     const paused = changed(round.paused, sessions, round.when.pause, round.folder);
     if (paused) {
       writeJson(file, { ...round, paused });
@@ -2243,7 +2777,14 @@ const awaited = () => {
   const at = new Date(now).toISOString();
   let moved = false;
   for (const { file, round } of roundFiles()) {
-    if (!available(round.coordinator) || round.closed || round.started || !round.when || !holds(round.when, projectAt(round.folder), now)) continue;
+    if (
+      !available(round.coordinator) ||
+      round.closed ||
+      round.started ||
+      !round.when ||
+      !holds(round.when, projectAt(round.folder), now)
+    )
+      continue;
     writeJson(file, { ...round, started: at, fired: at });
     moved = true;
   }
@@ -2259,22 +2800,52 @@ const awaited = () => {
     const session = randomUUID();
     const sessions = [...(command.sessions ?? []), session];
     const next = command.when.every
-      ? { ...command, session, sessions, when: { ...command.when, at: nextOf(command.when.at, command.when.every, now), since: at }, at }
+      ? {
+          ...command,
+          session,
+          sessions,
+          when: {
+            ...command.when,
+            at: nextOf(command.when.at, command.when.every, now),
+            since: at,
+          },
+          at,
+        }
       : null;
     if (next) writeJson(commandAt(command.id), next);
     else settle({ ...command, session, sessions }, 'done');
-    begun(session, command.folder, command.text, command.images ?? [], command.model ?? null, command.engine ?? STANDARD, null, (chat) => rememberWorker(command.worker, chat), null, command.effort).then(
+    begun(
+      session,
+      command.folder,
+      command.text,
+      command.images ?? [],
+      command.model ?? null,
+      command.engine ?? STANDARD,
+      null,
+      (chat) => rememberWorker(command.worker, chat),
+      null,
+      command.effort,
+    ).then(
       (chat) => {
         if (chat.session === session) return;
         // An engine that names its own session: the command names that one.
         const now = readJson(commandAt(command.id));
         if (!now) return;
         const named = (now.sessions ?? []).map((each) => (each === session ? chat.session : each));
-        writeJson(commandAt(command.id), { ...now, ...(now.session === session && { session: chat.session }), sessions: named });
+        writeJson(commandAt(command.id), {
+          ...now,
+          ...(now.session === session && { session: chat.session }),
+          sessions: named,
+        });
       },
       (error) => {
-        if (!(error instanceof Refusal)) console.error(`the chat of the command ${command.id} did not start`, error);
-        settle(next ?? { ...command, session, sessions }, 'failed', error instanceof Refusal ? error.message : 'unread');
+        if (!(error instanceof Refusal))
+          console.error(`the chat of the command ${command.id} did not start`, error);
+        settle(
+          next ?? { ...command, session, sessions },
+          'failed',
+          error instanceof Refusal ? error.message : 'unread',
+        );
       },
     );
   }
@@ -2298,10 +2869,12 @@ const callRefused = (store, topic, error) => {
 const callGiven = (file) => {
   const given = readJson(file);
   if (!given && Date.now() - changedAt(file) < CALL_WRITTEN) return null;
-  if (!given || typeof given !== 'object' || Array.isArray(given)) throw new Refusal(400, 'invalid_json');
+  if (!given || typeof given !== 'object' || Array.isArray(given))
+    throw new Refusal(400, 'invalid_json');
   const text = textGiven(given.text, MESSAGE);
   const account = given.account ?? null;
-  if (account !== null && !accountsListed().accounts.some(({ id }) => id === account)) throw new Refusal(404, 'no_account');
+  if (account !== null && !accountsListed().accounts.some(({ id }) => id === account))
+    throw new Refusal(404, 'no_account');
   return { text, model: modelGiven(given.model, STANDARD), account };
 };
 
@@ -2319,14 +2892,18 @@ const callCarried = async (path, topic) => {
     callRefused(store, topic, error instanceof Refusal ? error.message : 'unread');
   };
   try {
-    if (!callGiven(file)) return setTimeout(() => (waiting ??= setTimeout(tell, QUIET)), CALL_WRITTEN).unref();
+    if (!callGiven(file))
+      return setTimeout(() => (waiting ??= setTimeout(tell, QUIET)), CALL_WRITTEN).unref();
   } catch (error) {
     return refusing(error);
   }
   const live = running();
   const gone = new Set(archivedList().map(({ id }) => id));
   const kept = calledList().find((each) => each.folder === path && each.topic === topic)?.session;
-  const there = SESSION.test(kept ?? '') && !gone.has(kept) && (live.has(kept) || isHosted(kept) || existsSync(transcriptOf(keptAt(path, kept), kept)));
+  const there =
+    SESSION.test(kept ?? '') &&
+    !gone.has(kept) &&
+    (live.has(kept) || isHosted(kept) || existsSync(transcriptOf(keptAt(path, kept), kept)));
   if (there && telling.has(kept)) return;
   if (there) telling.add(kept);
   try {
@@ -2342,7 +2919,15 @@ const callCarried = async (path, topic) => {
       if (given.account !== null) keptTo(chat, given.account);
       return say(chat, given.text);
     }
-    const begins = await begun(randomUUID(), path, given.text, [], given.model, STANDARD, given.account);
+    const begins = await begun(
+      randomUUID(),
+      path,
+      given.text,
+      [],
+      given.model,
+      STANDARD,
+      given.account,
+    );
     writeJson(CALLED, [
       ...calledList().filter((each) => each.folder !== path || each.topic !== topic),
       { folder: path, topic, session: begins.session, at: new Date().toISOString() },
@@ -2378,8 +2963,13 @@ const ordering = new Map();
 
 const ordered = (given) => {
   const { id, kind } = given ?? {};
-  if (!Number.isSafeInteger(id) || id < 1 || !KINDS.has(kind)) throw new Refusal(400, 'invalid_command');
-  if (!ordering.has(id)) ordering.set(id, carriedOut(given).finally(() => ordering.delete(id)));
+  if (!Number.isSafeInteger(id) || id < 1 || !KINDS.has(kind))
+    throw new Refusal(400, 'invalid_command');
+  if (!ordering.has(id))
+    ordering.set(
+      id,
+      carriedOut(given).finally(() => ordering.delete(id)),
+    );
   return ordering.get(id);
 };
 
@@ -2388,7 +2978,8 @@ const carriedOut = async (given) => {
   const { id, kind } = given;
   const known = readJson(commandAt(id));
   if (known && known.kind !== kind) throw new Refusal(409, 'known_command');
-  if (known) return { state: known.state, error: known.error ?? null, session: known.session ?? null };
+  if (known)
+    return { state: known.state, error: known.error ?? null, session: known.session ?? null };
   if (existsSync(commandAt(id))) throw new Refusal(409, 'known_command');
   const now = new Date().toISOString();
   const text = typeof given.text === 'string' ? given.text.trim() : null;
@@ -2413,7 +3004,8 @@ const carriedOut = async (given) => {
     const engine = engineGiven(given.engine);
     const model = modelGiven(given.model, engine);
     const folder = folderOf(from, live);
-    if (!available(from) || handingOver.has(from) || (live.get(from)?.state ?? 'idle') !== 'idle') throw new Refusal(409, 'chat_working');
+    if (!available(from) || handingOver.has(from) || (live.get(from)?.state ?? 'idle') !== 'idle')
+      throw new Refusal(409, 'chat_working');
     const worker = given.worker == null ? workerOf(from) : workerGiven(given.worker);
     command = { ...command, folder, from, model, engine, worker };
     writeJson(commandAt(id), command);
@@ -2431,20 +3023,62 @@ const carriedOut = async (given) => {
       command.worker = { ...favorite.worker, favorite };
       command.effort = favorite.coordinator.effort;
     } else {
-      if (given.worker != null) command.worker = given.worker.effort == null ? workerGiven(given.worker) : roleGiven(given.worker);
-      if (given.effort != null) command.effort = roleGiven({ engine, model, effort: given.effort }).effort;
+      if (given.worker != null)
+        command.worker =
+          given.worker.effort == null ? workerGiven(given.worker) : roleGiven(given.worker);
+      if (given.effort != null)
+        command.effort = roleGiven({ engine, model, effort: given.effort }).effort;
     }
     if (given.when != null) {
       const when = whenGiven(given.when, now, true);
-      command = { ...command, folder: given.folder, text, images, model, engine, when, sessions: [], paused: [], state: 'waiting' };
+      command = {
+        ...command,
+        folder: given.folder,
+        text,
+        images,
+        model,
+        engine,
+        when,
+        sessions: [],
+        paused: [],
+        state: 'waiting',
+      };
       writeJson(commandAt(id), command);
       return { state: 'waiting', error: null, session: null };
     }
-    const chat = await begun(randomUUID(), given.folder, text, images, model, engine, null, (next) => rememberWorker(command.worker, next), null, command.effort);
-    command = { ...command, folder: given.folder, session: chat.session, text, images, model, engine, state: 'done' };
-  } else if (kind === 'signin' && (given.account !== undefined || given.cancel === true || (typeof given.address === 'string' && accountsListed().adding?.url))) {
+    const chat = await begun(
+      randomUUID(),
+      given.folder,
+      text,
+      images,
+      model,
+      engine,
+      null,
+      (next) => rememberWorker(command.worker, next),
+      null,
+      command.effort,
+    );
+    command = {
+      ...command,
+      folder: given.folder,
+      session: chat.session,
+      text,
+      images,
+      model,
+      engine,
+      state: 'done',
+    };
+  } else if (
+    kind === 'signin' &&
+    (given.account !== undefined ||
+      given.cancel === true ||
+      (typeof given.address === 'string' && accountsListed().adding?.url))
+  ) {
     if (engineGiven(text) !== STANDARD) throw new Refusal(400, 'invalid_engine');
-    accountAdded(given.cancel === true ? null : (given.account ?? null), given.cancel === true ? undefined : given.address);
+    accountAdded(
+      given.cancel === true ? null : (given.account ?? null),
+      given.cancel === true ? undefined : given.address,
+    );
     command = { ...command, text: STANDARD, state: 'done' };
   } else if (kind === 'signin') {
     const engine = engineGiven(text);
@@ -2452,26 +3086,36 @@ const carriedOut = async (given) => {
     else signIn(engine);
     command = { ...command, text: engine, state: 'done' };
   } else if (kind === 'account') {
-    if (!accountsListed().accounts.some(({ id }) => id === text)) throw new Refusal(404, 'no_account');
+    if (!accountsListed().accounts.some(({ id }) => id === text))
+      throw new Refusal(404, 'no_account');
     if (given.remove === true) accountRemoved(text);
     else accountUsed(text);
     command = { ...command, text, state: 'done' };
   } else if (kind === 'cancel' && given.round === undefined) {
     const waiting = /^\d{1,18}$/.test(text ?? '') ? readJson(commandAt(Number(text))) : null;
     const said = waiting?.kind === 'say' && (waiting.state === 'sent' || waiting.state === 'done');
-    const held = waiting?.state === 'waiting' && (waiting.kind === 'chat' || waiting.kind === 'restart');
+    const held =
+      waiting?.state === 'waiting' && (waiting.kind === 'chat' || waiting.kind === 'restart');
     if (!said && !held) throw new Refusal(404, 'no_condition');
-    if (said && (waiting.state === 'done' || carrying.has(waiting.id))) await withdraw(waiting.session, waiting.id);
+    if (said && (waiting.state === 'done' || carrying.has(waiting.id)))
+      await withdraw(waiting.session, waiting.id);
     settle(waiting, 'failed', 'cancelled');
     command = { ...command, folder: waiting.folder, text, state: 'done' };
   } else if (kind === 'say' || kind === 'rename' || kind === 'model' || kind === 'effort') {
     const session = sessionGiven(given.session);
     const folder = folderOf(session, live);
     if (kind === 'rename') titleGiven(text);
-    if (kind === 'model' && modelGiven(text || null, engineFound(folder, session)) === null) throw new Refusal(400, 'invalid_model');
+    if (kind === 'model' && modelGiven(text || null, engineFound(folder, session)) === null)
+      throw new Refusal(400, 'invalid_model');
     if (kind === 'effort' && !EFFORT.test(text)) throw new Refusal(400, 'invalid_effort');
     if (!text) throw new Refusal(400, 'invalid_text');
-    command = { ...command, folder, session, text, images: kind === 'say' ? imagesGiven(given.images) : [] };
+    command = {
+      ...command,
+      folder,
+      session,
+      text,
+      images: kind === 'say' ? imagesGiven(given.images) : [],
+    };
     if (kind === 'say' && !command.auto) undone(session);
     if (kind === 'rename' && !live.has(session)) {
       retitled(transcriptOf(folder, session), session, text);
@@ -2491,7 +3135,13 @@ const carriedOut = async (given) => {
     command = { ...command, folder: live.get(session)?.cwd ?? null, session, state: 'done' };
   } else if (kind === 'move') {
     const session = sessionGiven(given.session);
-    command = { ...command, folder: moved(session, given.round, live), round: given.round, session, state: 'done' };
+    command = {
+      ...command,
+      folder: moved(session, given.round, live),
+      round: given.round,
+      session,
+      state: 'done',
+    };
   } else if (kind === 'close' || kind === 'archive') {
     const session = sessionGiven(given.session);
     const folder = folderOf(session, live);
@@ -2537,7 +3187,9 @@ const carriedOut = async (given) => {
     if (text === 'finish' && busy?.working.length && !busy.scripts.length) {
       command.state = 'waiting';
       writeJson(commandAt(id), command);
-      console.log(`restart ${id} waits for ${busy.working.map((each) => each.id).join(', ')} to finish`);
+      console.log(
+        `restart ${id} waits for ${busy.working.map((each) => each.id).join(', ')} to finish`,
+      );
       toldToFinish(busy.working);
       return { state: command.state };
     }
@@ -2557,7 +3209,11 @@ const carriedOut = async (given) => {
     await carry(command);
   } else settle(command, command.state);
   const after = readJson(commandAt(id));
-  return { state: after?.state ?? command.state, error: after?.error ?? null, session: command.session };
+  return {
+    state: after?.state ?? command.state,
+    error: after?.error ?? null,
+    session: command.session,
+  };
 };
 
 // What was said in a chat, wherever its transcript is kept.
@@ -2613,7 +3269,12 @@ const pageOf = (transcript, size, { before, from, turns: most = PAGE_TURNS }) =>
     }
     const cut = start ? buffer.indexOf(10) + 1 : 0;
     const whole = start && !cut ? end : start + cut;
-    const said = saidIn(buffer.subarray(whole - start).toString('utf8').split('\n'));
+    const said = saidIn(
+      buffer
+        .subarray(whole - start)
+        .toString('utf8')
+        .split('\n'),
+    );
     const turns = said.filter((each) => each.role === 'user').length;
     if (!start || turns >= most || span >= PAGE_READ) return { said, earlier: whole || null };
     span *= 2;
@@ -2657,7 +3318,9 @@ const restartOf = (live, scripts) => {
   };
 };
 
-const pendingRestart = () => commandFiles().find((command) => command.kind === 'restart' && command.state === 'waiting') ?? null;
+const pendingRestart = () =>
+  commandFiles().find((command) => command.kind === 'restart' && command.state === 'waiting') ??
+  null;
 
 const FINISH =
   'Radni prostor se restarta čim svi chatovi stanu. Dovrši korak na kojem si, upiši stanje u bilješku koraka plana i stani; pozadinske naredbe završi ili zaustavi. Ništa novo ne počinji dok ti se nakon restarta ne javim.';
@@ -2670,7 +3333,9 @@ const toldToFinish = (working) => {
       .then((chat) => {
         if (chat && !chat.asked && !answeringOwner(id) && available(id)) say(chat, FINISH);
       })
-      .catch((error) => console.error(`the chat ${id} (${project ?? 'general'}) was not told to finish`, error));
+      .catch((error) =>
+        console.error(`the chat ${id} (${project ?? 'general'}) was not told to finish`, error),
+      );
   }
 };
 
@@ -2698,7 +3363,9 @@ const docker = (...args) =>
 
 // This container's id, from the hostname file Docker mounts into it whatever the hostname is.
 const selfId = () => {
-  const found = /\/containers\/([0-9a-f]{64})\/hostname /.exec(readFileSync('/proc/self/mountinfo', 'utf8'));
+  const found = /\/containers\/([0-9a-f]{64})\/hostname /.exec(
+    readFileSync('/proc/self/mountinfo', 'utf8'),
+  );
   if (!found) throw new Refusal(409, 'not_in_docker');
   return found[1];
 };
@@ -2709,7 +3376,8 @@ const selfId = () => {
 const restarted = async (force = false) => {
   const busy = restartOf(running(), scriptsOf(processes()));
   if (!busy) throw new Refusal(409, 'no_docker');
-  if (busy.scripts.length || (busy.working.length && !force)) throw new Refusal(409, 'workspace_busy');
+  if (busy.scripts.length || (busy.working.length && !force))
+    throw new Refusal(409, 'workspace_busy');
   const [self] = JSON.parse(docker('inspect', selfId()));
   const label = (name) => self.Config.Labels?.[`com.docker.compose.${name}`];
   const project = label('project');
@@ -2717,24 +3385,44 @@ const restarted = async (force = false) => {
   const directory = label('project.working_dir');
   if (!project || !service || !directory) throw new Refusal(409, 'not_from_compose');
   const files = (label('project.config_files') ?? '').split(',').filter(Boolean);
-  if (![directory, ...files].every((path) => existsSync(path))) throw new Refusal(409, 'compose_moved');
+  if (![directory, ...files].every((path) => existsSync(path)))
+    throw new Refusal(409, 'compose_moved');
   const helper = `${self.Name.replace(/^\//, '')}_restart`;
   try {
-    if (docker('inspect', '--format', '{{.State.Running}}', helper) === 'true') throw new Refusal(409, 'restart_running');
+    if (docker('inspect', '--format', '{{.State.Running}}', helper) === 'true')
+      throw new Refusal(409, 'restart_running');
     docker('rm', helper);
   } catch (error) {
     if (error instanceof Refusal) throw error;
   }
-  const mounts = [...new Set([directory, ...files.map((file) => file.slice(0, file.lastIndexOf('/')))])];
+  const mounts = [
+    ...new Set([directory, ...files.map((file) => file.slice(0, file.lastIndexOf('/')))]),
+  ];
   docker(
-    'run', '--detach', '--name', helper, '--user', '0', '--entrypoint', 'docker',
-    '--volume', `${SOCKET}:${SOCKET}`,
+    'run',
+    '--detach',
+    '--name',
+    helper,
+    '--user',
+    '0',
+    '--entrypoint',
+    'docker',
+    '--volume',
+    `${SOCKET}:${SOCKET}`,
     ...mounts.flatMap((mount) => ['--volume', `${mount}:${mount}:ro`]),
-    '--workdir', directory,
+    '--workdir',
+    directory,
     self.Config.Image,
-    'compose', '--project-name', project, '--project-directory', directory,
+    'compose',
+    '--project-name',
+    project,
+    '--project-directory',
+    directory,
     ...files.flatMap((file) => ['--file', file]),
-    'up', '--detach', '--no-build', '--force-recreate',
+    'up',
+    '--detach',
+    '--no-build',
+    '--force-recreate',
   );
   await helperFailed(helper);
   return { ok: true };
@@ -2745,12 +3433,20 @@ const HELPER_WATCH = 15_000;
 const helperFailed = async (helper) => {
   for (let waited = 0; waited < HELPER_WATCH; waited += 500) {
     await new Promise((resolve) => setTimeout(resolve, 500));
-    const [running, code] = docker('inspect', '--format', '{{.State.Running}} {{.State.ExitCode}}', helper).split(' ');
+    const [running, code] = docker(
+      'inspect',
+      '--format',
+      '{{.State.Running}} {{.State.ExitCode}}',
+      helper,
+    ).split(' ');
     if (running === 'true') continue;
     if (code === '0') return;
     let said = '';
     try {
-      said = execFileSync('docker', ['logs', '--tail', '20', helper], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
+      said = execFileSync('docker', ['logs', '--tail', '20', helper], {
+        encoding: 'utf8',
+        stdio: ['ignore', 'pipe', 'pipe'],
+      });
     } catch (error) {
       said = error.stderr ?? '';
     }
@@ -2789,7 +3485,16 @@ const shown = (live) =>
     scriptsOf(processes()),
     { ...usageOf(), at: null },
     modelsOf(),
-    enginesOf().map(({ name, installed, signedIn, plan, usage, signing, refused }) => [name, installed, signedIn, plan, usage?.windows, usage?.error, signing, refused]),
+    enginesOf().map(({ name, installed, signedIn, plan, usage, signing, refused }) => [
+      name,
+      installed,
+      signedIn,
+      plan,
+      usage?.windows,
+      usage?.error,
+      signing,
+      refused,
+    ]),
     hostedChats().map(({ session, model, effort, spoken }) => [session, model, effort, spoken]),
     accountsListed(),
     treesRead,
@@ -2805,9 +3510,12 @@ const movedTo = ({ state, error, session }) => `${state} ${error ?? ''} ${sessio
 let limitsTold = null;
 const limitsOf = () => {
   const usage = usageOf();
-  return usage?.at && !usage.error ? { at: usage.at, windows: usage.windows, credits: usage.credits } : null;
+  return usage?.at && !usage.error
+    ? { at: usage.at, windows: usage.windows, credits: usage.credits }
+    : null;
 };
-const sameLimits = (one, other) => JSON.stringify([one?.windows, one?.credits]) === JSON.stringify([other?.windows, other?.credits]);
+const sameLimits = (one, other) =>
+  JSON.stringify([one?.windows, one?.credits]) === JSON.stringify([other?.windows, other?.credits]);
 // What PONISTRA last kept of each account's limits, which it keeps again only once they change: it
 // hears the account chats run on with each change, by which it decides which they run on (PJ17).
 const accountsTold = new Map();
@@ -2817,8 +3525,14 @@ const accountsOfNow = () => {
   const measured = accounts
     .filter(({ usage }) => usage?.at && !usage.error)
     .map(({ id, active, usage }) => ({ account: id, active, at: usage.at, windows: usage.windows }))
-    .filter((each) => accountsTold.get(each.account) !== JSON.stringify([each.active, each.windows]));
-  return { active: accounts.find(({ active }) => active)?.id ?? null, known: accounts.map(({ id }) => id), measured };
+    .filter(
+      (each) => accountsTold.get(each.account) !== JSON.stringify([each.active, each.windows]),
+    );
+  return {
+    active: accounts.find(({ active }) => active)?.id ?? null,
+    known: accounts.map(({ id }) => id),
+    measured,
+  };
 };
 
 const tell = async () => {
@@ -2827,7 +3541,8 @@ const tell = async () => {
   let moved;
   try {
     swept();
-    for (const command of deferred().sort((a, b) => Number(a.auto) - Number(b.auto) || a.id - b.id)) void carry(command);
+    for (const command of deferred().sort((a, b) => Number(a.auto) - Number(b.auto) || a.id - b.id))
+      void carry(command);
     awaited();
     led();
     culled();
@@ -2845,7 +3560,8 @@ const tell = async () => {
   }
   const accounts = accountsOfNow();
   const limits = accounts ? null : limitsOf();
-  const measuredAnew = (limits && !sameLimits(limits, limitsTold)) || Boolean(accounts?.measured.length);
+  const measuredAnew =
+    (limits && !sameLimits(limits, limitsTold)) || Boolean(accounts?.measured.length);
   if (now === last && !moved.length && !measuredAnew) return;
   last = now;
   const commands = moved.map(({ id, state, error, session }) => ({ id, state, error, session }));
@@ -2853,13 +3569,18 @@ const tell = async () => {
     const answer = await fetch(TOLD, {
       method: 'POST',
       headers: { authorization: `Bearer ${TOKEN}`, 'content-type': 'application/json' },
-      body: JSON.stringify({ commands, ...(limits && measuredAnew && { limits }), ...(accounts && { accounts }) }),
+      body: JSON.stringify({
+        commands,
+        ...(limits && measuredAnew && { limits }),
+        ...(accounts && { accounts }),
+      }),
     });
     if (!answer.ok) console.error(`PONISTRA refused the change of the workspace: ${answer.status}`);
     else {
       for (const command of moved) reported.set(command.id, movedTo(command));
       if (limits && measuredAnew) limitsTold = limits;
-      for (const each of accounts?.measured ?? []) accountsTold.set(each.account, JSON.stringify([each.active, each.windows]));
+      for (const each of accounts?.measured ?? [])
+        accountsTold.set(each.account, JSON.stringify([each.active, each.windows]));
     }
   } catch (error) {
     console.error('PONISTRA was not told of the change of the workspace', error);
@@ -2893,13 +3614,19 @@ resumed(() => {
 }, available);
 for (const command of commandFiles()) {
   if (command.kind === 'restart' && command.state === 'taken') settle(command, 'done');
-  if (command.kind === 'chat' && command.state === 'sent' && SESSION.test(command.from ?? '')) void handOver(command);
+  if (command.kind === 'chat' && command.state === 'sent' && SESSION.test(command.from ?? ''))
+    void handOver(command);
 }
 endedAway();
 for (const { file, round } of roundFiles()) {
   const interrupted = round.assignments?.filter((each) => each.status === 'starting');
   if (!interrupted?.length) continue;
-  for (const entry of interrupted) Object.assign(entry, { status: 'failed', error: 'start_interrupted', updated: new Date().toISOString() });
+  for (const entry of interrupted)
+    Object.assign(entry, {
+      status: 'failed',
+      error: 'start_interrupted',
+      updated: new Date().toISOString(),
+    });
   writeJson(file, round);
 }
 continued();
@@ -2928,7 +3655,8 @@ const unheard = new Set();
 const followCalls = () => {
   for (const { path } of folders()) {
     const store = join(path, CALLS);
-    if (calls.has(store) || !statSync(join(path, '.git'), { throwIfNoEntry: false })?.isDirectory()) continue;
+    if (calls.has(store) || !statSync(join(path, '.git'), { throwIfNoEntry: false })?.isDirectory())
+      continue;
     try {
       mkdirSync(store, { recursive: true });
       const watcher = follow(store);
@@ -2960,17 +3688,32 @@ setInterval(() => {
 followWork(() => {
   const all = roundFiles();
   const open = all.filter(({ round }) => !round.closed);
-  const inRounds = open.flatMap(({ round }) => [round.coordinator, ...round.chats.map((chat) => chat?.sessionId)]);
+  const inRounds = open.flatMap(({ round }) => [
+    round.coordinator,
+    ...round.chats.map((chat) => chat?.sessionId),
+  ]);
   // A chat is in the round it was last given to, an open one before a closed one.
   const rounds = new Map();
-  const byAge = (one, other) => Boolean(other.round.closed) - Boolean(one.round.closed) || String(one.round.created).localeCompare(String(other.round.created));
+  const byAge = (one, other) =>
+    Boolean(other.round.closed) - Boolean(one.round.closed) ||
+    String(one.round.created).localeCompare(String(other.round.created));
   for (const { id, round } of all.sort(byAge))
     for (const session of [round.coordinator, ...round.chats.map((chat) => chat?.sessionId)])
       if (SESSION.test(session ?? '')) rounds.set(session, id);
   const live = running();
-  for (const session of live.keys()) void measureFavorite(session, () => { waiting ??= setTimeout(tell, QUIET); });
-  const names = new Map([...live].filter(([, each]) => each.name).map(([id, each]) => [id, each.name]));
-  return { archived: archivedList(), held: new Set([...live.keys(), ...inRounds.filter(Boolean)]), rounds, names };
+  for (const session of live.keys())
+    void measureFavorite(session, () => {
+      waiting ??= setTimeout(tell, QUIET);
+    });
+  const names = new Map(
+    [...live].filter(([, each]) => each.name).map(([id, each]) => [id, each.name]),
+  );
+  return {
+    archived: archivedList(),
+    held: new Set([...live.keys(), ...inRounds.filter(Boolean)]),
+    rounds,
+    names,
+  };
 });
 void tell();
 
@@ -2983,12 +3726,13 @@ createServer(async (request, response) => {
   };
   const address = new URL(request.url, 'http://workspace');
   const path = address.pathname;
-  const folder = address.searchParams.get('folder');
   const chat = request.method === 'GET' && CHAT.exec(path);
   try {
-    if (path.startsWith('/ponistra/') && !allowed(request.headers.authorization)) return answer(403, { error: 'refused' });
+    if (path.startsWith('/ponistra/') && !allowed(request.headers.authorization))
+      return answer(403, { error: 'refused' });
     if (request.method === 'GET' && path === '/ponistra/projects') {
-      if (address.searchParams.get('capabilities') === '1') return answer(200, { roundWorkers: true, roundFavorites: true });
+      if (address.searchParams.get('capabilities') === '1')
+        return answer(200, { roundWorkers: true, roundFavorites: true });
       if (address.searchParams.has('measured')) await measured();
       return answer(200, projects());
     }

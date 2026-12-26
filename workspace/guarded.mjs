@@ -16,7 +16,10 @@ function full(flags) {
 
 export function refused(command) {
   for (const found of command.matchAll(/\bp(?:grep|kill)\b([^;|&\n)]*)/g)) {
-    const flags = found[1].trim().split(/\s+/).filter((word) => word.startsWith('-'));
+    const flags = found[1]
+      .trim()
+      .split(/\s+/)
+      .filter((word) => word.startsWith('-'));
     if (full(flags)) return true;
   }
   return false;

@@ -4,20 +4,40 @@
 // is listed, titled, read and measured alike. The engine's store stays the chat's own: each time a
 // chat is started again here, the engine tells all of it anew (`session/load`) and the record is
 // written again from that, so that what went on in a terminal is in it too.
-import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync } from 'node:fs';
+import {
+  appendFileSync,
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  renameSync,
+  rmSync,
+} from 'node:fs';
 import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
 
 const RECORDS = join(homedir(), '.claude', 'ponistra-chats');
 const STOPPED = '[Request interrupted by user]';
 // ACP's kinds of tool as the transcript names them; `Edit` is what projects.mjs counts as a change.
-const TOOLS = { read: 'Read', edit: 'Edit', delete: 'Delete', move: 'Move', search: 'Search', execute: 'Run', fetch: 'Fetch', think: 'Think', switch_mode: 'Mode', other: 'Tool' };
+const TOOLS = {
+  read: 'Read',
+  edit: 'Edit',
+  delete: 'Delete',
+  move: 'Move',
+  search: 'Search',
+  execute: 'Run',
+  fetch: 'Fetch',
+  think: 'Think',
+  switch_mode: 'Mode',
+  other: 'Tool',
+};
 const TOOL = 120;
 
 const slugOf = (folder) => folder.replace(/[^a-zA-Z0-9]/g, '-');
 
 /** Where a chat of the engine in the folder is recorded. */
-export const recordOf = (engine, folder, session) => join(RECORDS, engine, slugOf(folder), `${session}.jsonl`);
+export const recordOf = (engine, folder, session) =>
+  join(RECORDS, engine, slugOf(folder), `${session}.jsonl`);
 
 /** The folders that keep the records of the chats run in this folder, by engine. */
 export const recordedIn = (folder) =>
@@ -47,7 +67,8 @@ const contentOf = (prompt) =>
         : [],
   );
 
-const textOf = (content) => (content?.type === 'text' && typeof content.text === 'string' ? content.text : '');
+const textOf = (content) =>
+  content?.type === 'text' && typeof content.text === 'string' ? content.text : '';
 
 /** The record of one chat, written as the engine tells it. */
 export class Record {
@@ -72,11 +93,17 @@ export class Record {
   }
 
   write(entry) {
-    appendFileSync(this.writing, `${JSON.stringify({ ...entry, sessionId: this.session, timestamp: entry.timestamp ?? now() })}\n`);
+    appendFileSync(
+      this.writing,
+      `${JSON.stringify({ ...entry, sessionId: this.session, timestamp: entry.timestamp ?? now() })}\n`,
+    );
   }
 
   assistant(content, extra = {}) {
-    this.write({ type: 'assistant', message: { role: 'assistant', model: this.model ?? 'unknown', content, ...extra } });
+    this.write({
+      type: 'assistant',
+      message: { role: 'assistant', model: this.model ?? 'unknown', content, ...extra },
+    });
   }
 
   flush() {
@@ -98,13 +125,20 @@ export class Record {
   }
 
   tool(id, kind, title, locations) {
-    const path = Array.isArray(locations) ? locations.find((each) => typeof each?.path === 'string')?.path : undefined;
+    const path = Array.isArray(locations)
+      ? locations.find((each) => typeof each?.path === 'string')?.path
+      : undefined;
     if (this.told.has(id) && !path) return;
     if (this.told.has(`${id} path`)) return;
     this.flush();
     this.told.add(id);
     if (path) this.told.add(`${id} path`);
-    const input = { description: String(title ?? '').split('\n')[0].slice(0, TOOL), ...(path && { file_path: path }) };
+    const input = {
+      description: String(title ?? '')
+        .split('\n')[0]
+        .slice(0, TOOL),
+      ...(path && { file_path: path }),
+    };
     this.assistant([{ type: 'tool_use', id, name: TOOLS[kind] ?? TOOLS.other, input }]);
   }
 
@@ -123,7 +157,8 @@ export class Record {
         this.tool(update.toolCallId, update.kind, update.title, update.locations);
         return;
       case 'tool_call_update':
-        if (update.locations || !this.told.has(update.toolCallId)) this.tool(update.toolCallId, update.kind, update.title, update.locations);
+        if (update.locations || !this.told.has(update.toolCallId))
+          this.tool(update.toolCallId, update.kind, update.title, update.locations);
         return;
       case 'usage_update':
         if (Number.isFinite(update.used)) this.usage = { input_tokens: update.used };
@@ -141,8 +176,16 @@ export class Record {
   /** The end of a turn, by ACP's stop reason: an answer, the owner's stop, or anything else cut short. */
   ended(stopReason) {
     this.flush();
-    if (stopReason === 'cancelled') this.write({ type: 'user', message: { role: 'user', content: [{ type: 'text', text: STOPPED }] } });
-    else this.assistant([], { stop_reason: stopReason === 'end_turn' ? 'end_turn' : String(stopReason ?? 'error'), ...(this.usage && { usage: this.usage }) });
+    if (stopReason === 'cancelled')
+      this.write({
+        type: 'user',
+        message: { role: 'user', content: [{ type: 'text', text: STOPPED }] },
+      });
+    else
+      this.assistant([], {
+        stop_reason: stopReason === 'end_turn' ? 'end_turn' : String(stopReason ?? 'error'),
+        ...(this.usage && { usage: this.usage }),
+      });
   }
 
   /** The name the owner gave the chat. */

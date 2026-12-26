@@ -10,7 +10,15 @@ import { randomUUID } from 'node:crypto';
 import { existsSync, readdirSync, readFileSync, realpathSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { basename, join } from 'node:path';
-import { accountOf, accountsOf, environmentOf, heard as limitsHeard, limitsOf, probed, WINDOWS } from './accounts.mjs';
+import {
+  accountOf,
+  accountsOf,
+  environmentOf,
+  heard as limitsHeard,
+  limitsOf,
+  probed,
+  WINDOWS,
+} from './accounts.mjs';
 import { METHODS, paired, PROTOCOL_VERSION, reasonOf, refused } from './acp.mjs';
 import { childEnv, CliSignIn, Unread, unreadReason } from './cli.mjs';
 
@@ -27,13 +35,16 @@ const WITHDRAW_WAIT = 5000;
 const EFFORT_WAIT = 10 * 1000;
 // The panel's own start (Claude Code's extension), without its debugging.
 const ARGS = [
-  '--output-format', 'stream-json',
+  '--output-format',
+  'stream-json',
   '--verbose',
-  '--input-format', 'stream-json',
+  '--input-format',
+  'stream-json',
   '--max-thinking-tokens=31999',
   '--permission-prompt-tool=stdio',
   '--setting-sources=user,project,local',
-  '--permission-mode', 'auto',
+  '--permission-mode',
+  'auto',
 ];
 const ENV = {
   CLAUDE_CODE_SDK_READS_SESSION_STATE: '1',
@@ -46,7 +57,15 @@ const DENIED = 'The owner declined this.';
 // takes no turn and spends nothing, by a process of its own, so that no chat has to run for them to
 // be known. An account's token (accounts.mjs) is not let read them so, and is measured by the turns
 // of its chats, or by a turn of its own once they are older than these.
-const MEASURE = ['--output-format', 'stream-json', '--verbose', '--input-format', 'stream-json', '--no-session-persistence', '--setting-sources='];
+const MEASURE = [
+  '--output-format',
+  'stream-json',
+  '--verbose',
+  '--input-format',
+  'stream-json',
+  '--no-session-persistence',
+  '--setting-sources=',
+];
 const MEASURED_WITHIN = 30 * 1000;
 const ACTIVE_FRESH = 5 * 60 * 1000;
 const OTHER_FRESH = 30 * 60 * 1000;
@@ -129,7 +148,10 @@ const gone = (pid) =>
 const toolOf = (name, input) => {
   if (name === 'AskUserQuestion' && Array.isArray(input?.questions))
     return input.questions
-      .map(({ question, options }) => `${question} (${(options ?? []).map(({ label }) => label).join(' / ')})`)
+      .map(
+        ({ question, options }) =>
+          `${question} (${(options ?? []).map(({ label }) => label).join(' / ')})`,
+      )
       .join(' ');
   const what = input?.description ?? input?.command ?? input?.file_path ?? input?.pattern ?? '';
   const line = String(what).split('\n')[0].slice(0, TOOL);
@@ -149,7 +171,10 @@ const formOf = (questions) => ({
         description: String(question ?? ''),
         _meta: {
           ponistra: {
-            options: (options ?? []).map(({ label, description }) => ({ label: String(label ?? ''), description: String(description ?? '') })),
+            options: (options ?? []).map(({ label, description }) => ({
+              label: String(label ?? ''),
+              description: String(description ?? ''),
+            })),
             multiSelect: Boolean(multiSelect),
           },
         },
@@ -165,7 +190,12 @@ const claudeContentOf = (prompt) =>
     block?.type === 'text'
       ? [{ type: 'text', text: block.text }]
       : block?.type === 'image'
-        ? [{ type: 'image', source: { type: 'base64', media_type: block.mimeType, data: block.data } }]
+        ? [
+            {
+              type: 'image',
+              source: { type: 'base64', media_type: block.mimeType, data: block.data },
+            },
+          ]
         : [],
   );
 
@@ -203,10 +233,12 @@ class Session {
   controlled(waiting, prefix, request, wait = null) {
     const request_id = `ponistra-${prefix}-${randomUUID()}`;
     return new Promise((resolve) => {
-      const timer = wait && setTimeout(() => {
-        waiting.delete(request_id);
-        resolve(null);
-      }, wait);
+      const timer =
+        wait &&
+        setTimeout(() => {
+          waiting.delete(request_id);
+          resolve(null);
+        }, wait);
       waiting.set(request_id, (response) => {
         if (timer) clearTimeout(timer);
         resolve(response);
@@ -222,7 +254,8 @@ let stopping = false;
 // The models a session may run on, as last measured.
 let models = [];
 
-const update = (session, update) => client?.notify(METHODS.update, { sessionId: session.id, update });
+const update = (session, update) =>
+  client?.notify(METHODS.update, { sessionId: session.id, update });
 
 // The session's effort as ACP's thought level, of those its model offers; null until one is set
 // here, Claude Code then thinking at its settings' own.
@@ -240,7 +273,16 @@ const configOptionsOf = (session) => {
       options: models.map(({ value, name }) => ({ value, name })),
     },
     ...(efforts.length
-      ? [{ id: 'effort', name: 'Effort', category: 'thought_level', type: 'select', currentValue: session.effort ?? null, options: efforts }]
+      ? [
+          {
+            id: 'effort',
+            name: 'Effort',
+            category: 'thought_level',
+            type: 'select',
+            currentValue: session.effort ?? null,
+            options: efforts,
+          },
+        ]
       : []),
   ];
 };
@@ -256,13 +298,28 @@ const asked = (session, message) => {
   const answered = (response) => {
     if (session.asked?.request_id !== request_id) return;
     session.asked = null;
-    if (response) session.write({ type: 'control_response', response: { subtype: 'success', request_id, response } });
+    if (response)
+      session.write({
+        type: 'control_response',
+        response: { subtype: 'success', request_id, response },
+      });
   };
   const toolCallId = tool_use_id ?? request_id;
-  const questions = tool === 'AskUserQuestion' && Array.isArray(input?.questions) ? input.questions : null;
+  const questions =
+    tool === 'AskUserQuestion' && Array.isArray(input?.questions) ? input.questions : null;
   const asking = questions
     ? client
-        .request(METHODS.elicitation, { mode: 'form', sessionId: session.id, toolCallId, message: toolOf(tool, input), requestedSchema: formOf(questions) }, withdrawn.signal)
+        .request(
+          METHODS.elicitation,
+          {
+            mode: 'form',
+            sessionId: session.id,
+            toolCallId,
+            message: toolOf(tool, input),
+            requestedSchema: formOf(questions),
+          },
+          withdrawn.signal,
+        )
         .then((answer) => {
           if (answer?.action !== 'accept') return { behavior: 'deny', message: DENIED };
           const given = Object.fromEntries(
@@ -278,7 +335,13 @@ const asked = (session, message) => {
           METHODS.requestPermission,
           {
             sessionId: session.id,
-            toolCall: { toolCallId, title: toolOf(tool, input), kind: KINDS[tool] ?? 'other', status: 'pending', rawInput: input },
+            toolCall: {
+              toolCallId,
+              title: toolOf(tool, input),
+              kind: KINDS[tool] ?? 'other',
+              status: 'pending',
+              rawInput: input,
+            },
             options: [
               { optionId: ALLOW, name: 'Allow', kind: 'allow_once' },
               { optionId: REJECT, name: 'Decline', kind: 'reject_once' },
@@ -293,7 +356,8 @@ const asked = (session, message) => {
         });
   asking.then(answered, (error) => {
     if (session.asked?.request_id === request_id) session.asked = null;
-    if (!withdrawn.signal.aborted) console.error(`the chat ${session.id} could not ask its owner`, error);
+    if (!withdrawn.signal.aborted)
+      console.error(`the chat ${session.id} could not ask its owner`, error);
   });
 };
 
@@ -311,16 +375,23 @@ const turned = (session, message) => {
   const limited = stopReason === 'refusal' && session.limited;
   session.cancelling = false;
   session.limited = false;
-  for (const { resolve } of session.prompts.splice(0)) resolve({ stopReason, ...(limited && { _meta: { ponistra: { limited: true } } }) });
+  for (const { resolve } of session.prompts.splice(0))
+    resolve({ stopReason, ...(limited && { _meta: { ponistra: { limited: true } } }) });
   void swapped(session);
 };
 
 const told = (session, message) => {
   for (const block of Array.isArray(message.message?.content) ? message.message.content : []) {
     if (message.type === 'assistant' && block.type === 'text')
-      update(session, { sessionUpdate: 'agent_message_chunk', content: { type: 'text', text: block.text } });
+      update(session, {
+        sessionUpdate: 'agent_message_chunk',
+        content: { type: 'text', text: block.text },
+      });
     else if (message.type === 'assistant' && block.type === 'thinking')
-      update(session, { sessionUpdate: 'agent_thought_chunk', content: { type: 'text', text: block.thinking } });
+      update(session, {
+        sessionUpdate: 'agent_thought_chunk',
+        content: { type: 'text', text: block.thinking },
+      });
     else if (message.type === 'assistant' && block.type === 'tool_use')
       update(session, {
         sessionUpdate: 'tool_call',
@@ -331,7 +402,11 @@ const told = (session, message) => {
         rawInput: block.input,
       });
     else if (message.type === 'user' && block.type === 'tool_result')
-      update(session, { sessionUpdate: 'tool_call_update', toolCallId: block.tool_use_id, status: block.is_error ? 'failed' : 'completed' });
+      update(session, {
+        sessionUpdate: 'tool_call_update',
+        toolCallId: block.tool_use_id,
+        status: block.is_error ? 'failed' : 'completed',
+      });
   }
 };
 
@@ -343,7 +418,8 @@ const heard = (session, line) => {
     return;
   }
   const answeredId = message.type === 'control_response' ? message.response?.request_id : null;
-  if (message.type === 'control_request' && message.request?.subtype === 'can_use_tool') asked(session, message);
+  if (message.type === 'control_request' && message.request?.subtype === 'can_use_tool')
+    asked(session, message);
   else if (answeredId && session.choosing.has(answeredId)) {
     session.choosing.get(answeredId)(message.response);
     session.choosing.delete(answeredId);
@@ -353,9 +429,16 @@ const heard = (session, line) => {
   } else if (message.type === 'control_request') {
     session.write({
       type: 'control_response',
-      response: { subtype: 'error', request_id: message.request_id, error: `${message.request?.subtype} is not served here` },
+      response: {
+        subtype: 'error',
+        request_id: message.request_id,
+        error: `${message.request?.subtype} is not served here`,
+      },
     });
-  } else if (message.type === 'control_cancel_request' && session.asked?.request_id === message.request_id) {
+  } else if (
+    message.type === 'control_cancel_request' &&
+    session.asked?.request_id === message.request_id
+  ) {
     const { withdrawn } = session.asked;
     session.asked = null;
     withdrawn.abort();
@@ -371,7 +454,9 @@ const heard = (session, line) => {
 // installed one that runs on it (shell/claude).
 const environment = (account) => {
   const env = { ...environmentOf(account), ...ENV };
-  return account ? { ...env, PONISTRA_CHAT_ACCOUNT: account, PATH: `${SHELL_BIN}:${env.PATH ?? ''}` } : env;
+  return account
+    ? { ...env, PONISTRA_CHAT_ACCOUNT: account, PATH: `${SHELL_BIN}:${env.PATH ?? ''}` }
+    : env;
 };
 
 // ACP's MCP servers as Claude Code's --mcp-config has them, which win over the owner's own of the
@@ -381,24 +466,39 @@ const mcpConfigOf = (servers) => {
   const config = {};
   for (const server of servers ?? []) {
     if (typeof server?.name !== 'string' || !server.name) throw refused('invalid_mcp_server');
-    if (server.type === 'http') config[server.name] = { type: 'http', url: server.url, headers: pairs(server.headers) };
+    if (server.type === 'http')
+      config[server.name] = { type: 'http', url: server.url, headers: pairs(server.headers) };
     else if (server.type === undefined || server.type === 'stdio')
-      config[server.name] = { type: 'stdio', command: server.command, args: server.args ?? [], env: pairs(server.env) };
+      config[server.name] = {
+        type: 'stdio',
+        command: server.command,
+        args: server.args ?? [],
+        env: pairs(server.env),
+      };
     else throw refused('invalid_mcp_server');
   }
-  return Object.keys(config).length ? [`--mcp-config=${JSON.stringify({ mcpServers: config })}`] : [];
+  return Object.keys(config).length
+    ? [`--mcp-config=${JSON.stringify({ mcpServers: config })}`]
+    : [];
 };
 
 // The session's process on the account it is kept to, else the one chats run on now.
 const run = (session, fresh) => {
   const { id, folder, model, effort, servers } = session;
-  const chosen = [...(model ? [`--model=${model}`] : []), ...(effort ? [`--effort=${effort}`] : [])];
+  const chosen = [
+    ...(model ? [`--model=${model}`] : []),
+    ...(effort ? [`--effort=${effort}`] : []),
+  ];
   const account = accountOf(id);
-  const child = spawn(agent(), [...ARGS, ...chosen, ...mcpConfigOf(servers), fresh ? `--session-id=${id}` : `--resume=${id}`], {
-    cwd: folder,
-    env: environment(account),
-    stdio: ['pipe', 'pipe', 'pipe'],
-  });
+  const child = spawn(
+    agent(),
+    [...ARGS, ...chosen, ...mcpConfigOf(servers), fresh ? `--session-id=${id}` : `--resume=${id}`],
+    {
+      cwd: folder,
+      env: environment(account),
+      stdio: ['pipe', 'pipe', 'pipe'],
+    },
+  );
   session.child = child;
   session.account = account;
   session.ended = new Promise((resolve) => child.once('exit', resolve));
@@ -429,7 +529,8 @@ const run = (session, fresh) => {
     if (failed) console.error(`the chat ${id} ended with ${code}: ${errors.trim()}`);
     else if (signal && signal !== 'SIGTERM') console.error(`the chat ${id} ended by ${signal}`);
     else console.log(`the chat ${id} ended${stopping ? ' with the workspace' : ''}`);
-    if (own && !stopping) client?.notify(METHODS.ended, { sessionId: id, error: failed ? `exit ${code}` : null });
+    if (own && !stopping)
+      client?.notify(METHODS.ended, { sessionId: id, error: failed ? `exit ${code}` : null });
   });
 };
 
@@ -445,17 +546,27 @@ const started = (id, folder, fresh, model = null, servers = [], effort = null) =
 // on, goes on there once it is idle: its process
 // ends and the session is resumed on the account, which reads its whole context anew once.
 const swapped = async (session) => {
-  if (session.swapping || stopping || session.prompts.length || session.asked || sessions.get(session.id) !== session) return;
+  if (
+    session.swapping ||
+    stopping ||
+    session.prompts.length ||
+    session.asked ||
+    sessions.get(session.id) !== session
+  )
+    return;
   if (session.account === accountOf(session.id)) return;
   const old = session.child;
   session.swapping = (async () => {
     old.kill('SIGTERM');
-    if (!(await Promise.race([session.ended.then(() => true), gone(old.pid)]))) throw new Error('not_ended');
+    if (!(await Promise.race([session.ended.then(() => true), gone(old.pid)])))
+      throw new Error('not_ended');
     run(session, false);
   })();
   try {
     await session.swapping;
-    console.log(`the chat ${session.id} goes on on the account ${session.account ?? 'of the sign-in'}`);
+    console.log(
+      `the chat ${session.id} goes on on the account ${session.account ?? 'of the sign-in'}`,
+    );
   } catch (error) {
     console.error(`the chat ${session.id} was not moved to the account`, error);
   } finally {
@@ -470,7 +581,8 @@ export const accountMoved = () => {
 };
 
 // The register's processes of a session other than this engine's own.
-const others = (id, all = registered()) => (all.get(id) ?? []).filter((entry) => entry.pid !== sessions.get(id)?.child.pid);
+const others = (id, all = registered()) =>
+  (all.get(id) ?? []).filter((entry) => entry.pid !== sessions.get(id)?.child.pid);
 
 /** Ends the processes of the session running elsewhere, once each is idle; false while one works. */
 const freed = async (id) => {
@@ -502,7 +614,12 @@ const percentOf = (value) => {
 const windowOf = (kind, name, given) => {
   const resets = Date.parse(given?.resets_at);
   if (!Number.isFinite(resets)) throw new Unread(`${kind} resets_at`);
-  return { kind, name, percent: percentOf(given.utilization), resets: new Date(Math.round(resets / 60000) * 60000).toISOString() };
+  return {
+    kind,
+    name,
+    percent: percentOf(given.utilization),
+    resets: new Date(Math.round(resets / 60000) * 60000).toISOString(),
+  };
 };
 
 // What `get_usage` answers, read strictly: a shape this engine does not know is said aloud.
@@ -512,13 +629,22 @@ const modelsFrom = (response) => {
   const given = response?.models ?? [];
   const standard = given.find(({ value }) => value === 'default')?.resolvedModel;
   return given
-    .filter(({ value }) => typeof value === 'string' && value !== 'default' && !value.startsWith('claude-'))
+    .filter(
+      ({ value }) =>
+        typeof value === 'string' && value !== 'default' && !value.startsWith('claude-'),
+    )
     .map(({ value, displayName, resolvedModel, supportedEffortLevels }) => {
       const resolved = String(resolvedModel ?? value);
       const efforts = (Array.isArray(supportedEffortLevels) ? supportedEffortLevels : [])
         .filter((level) => typeof level === 'string' && level)
         .map((level) => ({ value: level, name: level[0].toUpperCase() + level.slice(1) }));
-      return { value, name: String(displayName ?? value), resolved, standard: resolved === standard, efforts };
+      return {
+        value,
+        name: String(displayName ?? value),
+        resolved,
+        standard: resolved === standard,
+        efforts,
+      };
     });
 };
 
@@ -540,8 +666,13 @@ const usageFrom = (response) => {
   let credits = null;
   if (spend?.enabled === true) {
     const { amount_minor: minor, exponent, currency } = spend.used ?? {};
-    if (!Number.isInteger(minor) || !Number.isInteger(exponent) || typeof currency !== 'string') throw new Unread('spend used');
-    credits = { used: minor / 10 ** exponent, currency, using: windows.some(({ kind, percent }) => kind !== 'session' && percent >= 100) };
+    if (!Number.isInteger(minor) || !Number.isInteger(exponent) || typeof currency !== 'string')
+      throw new Unread('spend used');
+    credits = {
+      used: minor / 10 ** exponent,
+      currency,
+      using: windows.some(({ kind, percent }) => kind !== 'session' && percent >= 100),
+    };
   }
   return { windows, credits };
 };
@@ -572,7 +703,8 @@ const answerOf = (child, id) =>
         }
         if (message.type !== 'control_response' || message.response?.request_id !== id) continue;
         clearTimeout(late);
-        if (message.response.subtype !== 'success') reject(new Unread(String(message.response.error ?? 'refused')));
+        if (message.response.subtype !== 'success')
+          reject(new Unread(String(message.response.error ?? 'refused')));
         else resolve(message.response.response);
       }
     });
@@ -584,20 +716,31 @@ const measureSignIn = async () => {
   let child;
   let offering = null;
   try {
-    child = spawn(agent(), MEASURE, { cwd: homedir(), env: childEnv(), stdio: ['pipe', 'pipe', 'ignore'] });
+    child = spawn(agent(), MEASURE, {
+      cwd: homedir(),
+      env: childEnv(),
+      stdio: ['pipe', 'pipe', 'ignore'],
+    });
     measuring = child.pid ?? null;
     child.stdin.on('error', () => {});
     const offered = answerOf(child, 'models');
     const read = answerOf(child, 'usage');
-    child.stdin.write(`${JSON.stringify({ type: 'control_request', request_id: 'models', request: { subtype: 'initialize' } })}\n`);
-    child.stdin.write(`${JSON.stringify({ type: 'control_request', request_id: 'usage', request: { subtype: 'get_usage', skip_behaviors: true } })}\n`);
+    child.stdin.write(
+      `${JSON.stringify({ type: 'control_request', request_id: 'models', request: { subtype: 'initialize' } })}\n`,
+    );
+    child.stdin.write(
+      `${JSON.stringify({ type: 'control_request', request_id: 'usage', request: { subtype: 'get_usage', skip_behaviors: true } })}\n`,
+    );
     const [initialized] = await Promise.allSettled([offered, read]);
     if (initialized.status === 'fulfilled') offering = models = modelsFrom(initialized.value);
     else console.error('the models a chat may run on were not read', initialized.reason);
     return { models: offering, ...usageFrom(await read), error: null };
   } catch (error) {
     const reason = error instanceof Unread ? unreadReason(error) : (reasonOf(error) ?? 'unread');
-    console.error(`the plan's limits were not read (${reason})`, error instanceof Unread || reasonOf(error) ? '' : error);
+    console.error(
+      `the plan's limits were not read (${reason})`,
+      error instanceof Unread || reasonOf(error) ? '' : error,
+    );
     return { models: offering, windows: null, credits: null, error: reason.slice(0, 60) };
   } finally {
     child?.kill('SIGTERM');
@@ -613,7 +756,10 @@ const measureAccounts = async (accounts) => {
   await Promise.all(
     accounts.map(async ({ id, active }) => {
       const last = limitsOf(id);
-      const fresh = last?.at && !last.error && Date.now() - Date.parse(last.at) < (active ? ACTIVE_FRESH : OTHER_FRESH);
+      const fresh =
+        last?.at &&
+        !last.error &&
+        Date.now() - Date.parse(last.at) < (active ? ACTIVE_FRESH : OTHER_FRESH);
       if (fresh && (!active || models.length)) return;
       const offered = await probed(id, binary);
       if (active && offered) models = modelsFrom(offered);
@@ -676,14 +822,18 @@ const resumeSession = async ({ sessionId, cwd, mcpServers, _meta }) => {
     if (!takeOver && registered().has(sessionId)) throw refused('running_elsewhere');
     if (!(await freed(sessionId))) throw refused('working_elsewhere');
   }
-  const session = sessions.get(sessionId) ?? started(sessionId, cwd, false, model, mcpServers, effort);
+  const session =
+    sessions.get(sessionId) ?? started(sessionId, cwd, false, model, mcpServers, effort);
   return { configOptions: configOptionsOf(session) };
 };
 
 /** Ends the session wherever it runs, here or elsewhere. */
 const closeSession = async ({ sessionId }) => {
   const session = sessions.get(sessionId);
-  const pids = [...(session ? [session.child.pid] : []), ...others(sessionId).map(({ pid }) => pid)];
+  const pids = [
+    ...(session ? [session.child.pid] : []),
+    ...others(sessionId).map(({ pid }) => pid),
+  ];
   for (const pid of pids) {
     try {
       process.kill(pid, 'SIGTERM');
@@ -691,7 +841,8 @@ const closeSession = async ({ sessionId }) => {
       // Gone already.
     }
   }
-  if (session && !(await Promise.race([session.ended.then(() => true), gone(session.child.pid)]))) throw refused('not_ended');
+  if (session && !(await Promise.race([session.ended.then(() => true), gone(session.child.pid)])))
+    throw refused('not_ended');
   return {};
 };
 
@@ -700,7 +851,13 @@ const prompt = ({ sessionId, prompt: given, _meta }) => {
   const uuid = _meta?.ponistra?.messageId ?? randomUUID();
   return new Promise((resolve, reject) => {
     session.prompts.push({ uuid, resolve, reject });
-    session.write({ type: 'user', uuid, message: { role: 'user', content: claudeContentOf(given) }, parent_tool_use_id: null, session_id: sessionId });
+    session.write({
+      type: 'user',
+      uuid,
+      message: { role: 'user', content: claudeContentOf(given) },
+      parent_tool_use_id: null,
+      session_id: sessionId,
+    });
   });
 };
 
@@ -709,13 +866,22 @@ const cancel = ({ sessionId }) => {
   const session = sessions.get(sessionId);
   if (!session) return;
   if (session.prompts.length) session.cancelling = true;
-  session.write({ type: 'control_request', request_id: `ponistra-stop-${randomUUID()}`, request: { subtype: 'interrupt' } });
+  session.write({
+    type: 'control_request',
+    request_id: `ponistra-stop-${randomUUID()}`,
+    request: { subtype: 'interrupt' },
+  });
 };
 
 // Whether Claude Code dropped the message from its queue before it took it in.
 const withdraw = async ({ sessionId, messageId }) => {
   const session = sessionOf(sessionId);
-  const response = await session.controlled(session.withdrawing, 'withdraw', { subtype: 'cancel_async_message', message_uuid: messageId }, WITHDRAW_WAIT);
+  const response = await session.controlled(
+    session.withdrawing,
+    'withdraw',
+    { subtype: 'cancel_async_message', message_uuid: messageId },
+    WITHDRAW_WAIT,
+  );
   const withdrawn = response?.subtype === 'success' && response.response?.cancelled === true;
   if (withdrawn) {
     const left = session.prompts.findIndex(({ uuid }) => uuid === messageId);
@@ -726,15 +892,26 @@ const withdraw = async ({ sessionId, messageId }) => {
 
 const setConfigOption = async ({ sessionId, configId, value }) => {
   const session = sessionOf(sessionId);
-  if ((configId !== 'model' && configId !== 'effort') || typeof value !== 'string') throw refused('invalid_option');
+  if ((configId !== 'model' && configId !== 'effort') || typeof value !== 'string')
+    throw refused('invalid_option');
   if (configId === 'effort') {
-    const response = await session.controlled(session.choosing, 'effort', { subtype: 'apply_flag_settings', settings: { effortLevel: value } }, EFFORT_WAIT);
-    if (response?.subtype !== 'success') throw refused(`effort_refused: ${response?.error ?? 'unanswered'}`);
+    const response = await session.controlled(
+      session.choosing,
+      'effort',
+      { subtype: 'apply_flag_settings', settings: { effortLevel: value } },
+      EFFORT_WAIT,
+    );
+    if (response?.subtype !== 'success')
+      throw refused(`effort_refused: ${response?.error ?? 'unanswered'}`);
     session.effort = value;
     return { configOptions: configOptionsOf(session) };
   }
-  const response = await session.controlled(session.choosing, 'model', { subtype: 'set_model', model: value });
-  if (response?.subtype !== 'success') throw refused(`model_refused: ${response?.error ?? 'unanswered'}`);
+  const response = await session.controlled(session.choosing, 'model', {
+    subtype: 'set_model',
+    model: value,
+  });
+  if (response?.subtype !== 'success')
+    throw refused(`model_refused: ${response?.error ?? 'unanswered'}`);
   session.model = value;
   return { configOptions: configOptionsOf(session) };
 };
@@ -761,10 +938,12 @@ export const serve = (peer) => {
     .handle(METHODS.withdraw, withdraw)
     .handle(METHODS.setConfigOption, setConfigOption)
     .handle(METHODS.setTitle, setTitle)
-    .handle(METHODS.limits, () =>
-      (asking ??= measure().finally(() => {
-        asking = null;
-      })),
+    .handle(
+      METHODS.limits,
+      () =>
+        (asking ??= measure().finally(() => {
+          asking = null;
+        })),
     );
 };
 
@@ -793,7 +972,10 @@ const codeOf = (given) => {
 
 /** Gives the login the code the sign-in page showed, and waits until it has signed in. */
 const signedIn = (answer) =>
-  login.answer(codeOf(String(answer ?? '').trim()), { valid: (code) => code.includes('#'), askedAgainAfter: ASKED_AGAIN_AFTER });
+  login.answer(codeOf(String(answer ?? '').trim()), {
+    valid: (code) => code.includes('#'),
+    askedAgainAfter: ASKED_AGAIN_AFTER,
+  });
 
 const signingIn = () => login.signing;
 

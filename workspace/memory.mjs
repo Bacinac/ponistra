@@ -50,7 +50,9 @@ const INSTRUCTIONS = join(homedir(), '.claude', 'CLAUDE.md');
 // adapter says (engines.mjs). Each is a link to the one file, and a file of the owner's own there
 // is left as it is.
 const GLOBAL_AGENTS = 'AGENTS.md';
-const AGENTS_READ = [...ENGINES.values()].flatMap(({ agents }) => (agents ? [join(homedir(), agents)] : []));
+const AGENTS_READ = [...ENGINES.values()].flatMap(({ agents }) =>
+  agents ? [join(homedir(), agents)] : [],
+);
 const FILE = /^[A-Za-z0-9][A-Za-z0-9._-]*\.md$/;
 // The skills of everything, which PONISTRA writes from its records into the folder each engine
 // reads for every project, as its adapter says (engines.mjs). A skill's folder is PONISTRA's while
@@ -61,7 +63,9 @@ const FILE = /^[A-Za-z0-9][A-Za-z0-9._-]*\.md$/;
 const HOME = 'home';
 const SKILL_ROOTS = [...ENGINES.values()].reduce(
   (roots, { skills, agents }) =>
-    roots.some(({ root }) => root === skills) ? roots : [...roots, { root: skills, words: agents ? 'codex' : 'claude' }],
+    roots.some(({ root }) => root === skills)
+      ? roots
+      : [...roots, { root: skills, words: agents ? 'codex' : 'claude' }],
   [],
 );
 const SKILL_NAME = /^[a-z0-9][a-z0-9-]{0,63}$/;
@@ -83,7 +87,8 @@ const CLOCK = /(\d{1,2}):(\d{2})/g;
 const ZULU = /\b(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::\d{2}(?:\.\d+)?)?Z\b/g;
 const DAY = /\b(\d{1,2})\.\s?(\d{1,2})\.\s?(\d{4})\b|\b(\d{4})-(\d{2})-(\d{2})\b/;
 
-export const hashOf = (text) => (text === null ? '' : createHash('sha256').update(text).digest('hex'));
+export const hashOf = (text) =>
+  text === null ? '' : createHash('sha256').update(text).digest('hex');
 const bytesOf = (text) => Buffer.byteLength(text, 'utf8');
 const tokensOf = (text) => Math.ceil(bytesOf(text) / BYTES_PER_TOKEN);
 
@@ -111,7 +116,12 @@ const git = (path, ...args) => {
 const storeNames = () => {
   if (!existsSync(STORES)) return [];
   return readdirSync(STORES, { withFileTypes: true })
-    .filter((each) => each.isDirectory() && STORE.test(each.name) && existsSync(join(STORES, each.name, 'memory')))
+    .filter(
+      (each) =>
+        each.isDirectory() &&
+        STORE.test(each.name) &&
+        existsSync(join(STORES, each.name, 'memory')),
+    )
     .map((each) => each.name)
     .filter((name) => !name.startsWith('-tmp'))
     .sort();
@@ -121,7 +131,8 @@ const storeNames = () => {
 const projectFolders = () =>
   !ROOT || !existsSync(ROOT) ? [] : [ROOT, ...folders(ROOT).map(({ path }) => path)];
 
-const folderOf = (store, folders) => folders.find((path) => path.replaceAll('/', '-') === store) ?? null;
+const folderOf = (store, folders) =>
+  folders.find((path) => path.replaceAll('/', '-') === store) ?? null;
 
 const frontOf = (text) => {
   const found = FRONTMATTER.exec(text);
@@ -170,7 +181,8 @@ class Repository {
         for (let end = start + 1; end <= parts.length; end++) {
           const tail = parts.slice(start, end).join('/');
           if (end === parts.length || start === 0 || end - start <= 2)
-            if (!this.tails.has(tail)) this.tails.set(tail, end === parts.length ? file : parts.slice(0, end).join('/'));
+            if (!this.tails.has(tail))
+              this.tails.set(tail, end === parts.length ? file : parts.slice(0, end).join('/'));
         }
     }
     this.byName = new Map();
@@ -178,7 +190,9 @@ class Repository {
       const name = basename(file);
       this.byName.set(name, [...(this.byName.get(name) ?? []), file]);
     }
-    this.key = `${this.head} ${createHash('sha256').update([...this.changed].sort().join('\n')).digest('hex')}`;
+    this.key = `${this.head} ${createHash('sha256')
+      .update([...this.changed].sort().join('\n'))
+      .digest('hex')}`;
     this.history = historyOf(path, this.head);
     ({ commits: this.commits, releases: this.releases, pushed: this.pushed } = this.history);
   }
@@ -194,7 +208,8 @@ class Repository {
   }
 
   isChanged(path) {
-    for (const changed of this.changed) if (changed === path || changed.startsWith(`${path}/`)) return true;
+    for (const changed of this.changed)
+      if (changed === path || changed.startsWith(`${path}/`)) return true;
     return false;
   }
 
@@ -205,7 +220,16 @@ class Repository {
     for (const path of paths) {
       const key = `${day} ${path}`;
       if (!this.commits.has(key)) {
-        const lines = git(this.path, 'log', '--reverse', `--since=${day}T00:00`, '--format=%h %ct', '--', path) ?? '';
+        const lines =
+          git(
+            this.path,
+            'log',
+            '--reverse',
+            `--since=${day}T00:00`,
+            '--format=%h %ct',
+            '--',
+            path,
+          ) ?? '';
         const [hash, at] = lines.split('\n')[0].split(' ');
         this.commits.set(key, hash ? { hash, at: Number(at) } : null);
       }
@@ -218,7 +242,9 @@ class Repository {
 
   releasedIn(hash) {
     if (!this.releases.has(hash)) {
-      const tags = (git(this.path, 'tag', '--contains', hash, '--sort=v:refname', 'v*') ?? '').split('\n').filter(Boolean);
+      const tags = (git(this.path, 'tag', '--contains', hash, '--sort=v:refname', 'v*') ?? '')
+        .split('\n')
+        .filter(Boolean);
       this.releases.set(hash, tags[0]?.replace(/^v/, '') ?? null);
     }
     return this.releases.get(hash);
@@ -227,7 +253,10 @@ class Repository {
   isPushed(hash) {
     if (!this.pushed.has(hash)) {
       const upstream = (git(this.path, 'rev-parse', '--abbrev-ref', '@{upstream}') ?? '').trim();
-      this.pushed.set(hash, Boolean(upstream) && git(this.path, 'merge-base', '--is-ancestor', hash, upstream) !== null);
+      this.pushed.set(
+        hash,
+        Boolean(upstream) && git(this.path, 'merge-base', '--is-ancestor', hash, upstream) !== null,
+      );
     }
     return this.pushed.get(hash);
   }
@@ -264,7 +293,8 @@ class Repository {
 // A name in backticks that reads as a file's path (`deploy/`, `apps/x.py`, `start.sh`), a function
 // or a flag; not a host, a dotted attribute or two words with a slash.
 const PATHLIKE = /^[\w./-]+$/;
-const CODE = /\.(py|pyi|ts|tsx|js|mjs|cjs|jsx|json|md|sh|ya?ml|toml|sql|css|html|svg|txt|conf|go|rs|svelte|ini|cfg|lock|in|kt|kts|xml|gradle|Dockerfile)$/;
+const CODE =
+  /\.(py|pyi|ts|tsx|js|mjs|cjs|jsx|json|md|sh|ya?ml|toml|sql|css|html|svg|txt|conf|go|rs|svelte|ini|cfg|lock|in|kt|kts|xml|gradle|Dockerfile)$/;
 const looksLikePath = (token) =>
   PATHLIKE.test(token) &&
   token.length > 3 &&
@@ -280,7 +310,9 @@ const namesOf = (text) => [
   ...new Set(
     [...text.matchAll(TICKED)]
       .map((found) => found[1].trim())
-      .map((token) => FUNCTION.exec(token)?.[1].split('.').pop() ?? (FLAG.test(token) ? token : null))
+      .map(
+        (token) => FUNCTION.exec(token)?.[1].split('.').pop() ?? (FLAG.test(token) ? token : null),
+      )
       .filter(Boolean),
   ),
 ];
@@ -308,7 +340,10 @@ const localOf = (utc) => {
       .formatToParts(utc)
       .map((part) => [part.type, part.value]),
   );
-  return { day: `${parts.year}-${parts.month}-${parts.day}`, time: `${parts.hour}:${parts.minute}` };
+  return {
+    day: `${parts.year}-${parts.month}-${parts.day}`,
+    time: `${parts.hour}:${parts.minute}`,
+  };
 };
 
 // The body's lines outside fenced code, each with its offset, for fixes that go line by line.
@@ -374,7 +409,9 @@ const stateFixed = (text, from, repository, why) =>
 const unticked = (line, change) =>
   line
     .split(/(`[^`\n]*`)/)
-    .map((part) => (part.startsWith('`') && part.endsWith('`') && part.length > 1 ? part : change(part)))
+    .map((part) =>
+      part.startsWith('`') && part.endsWith('`') && part.length > 1 ? part : change(part),
+    )
     .join('');
 
 // Only on the day its line names: a time without one recurs, and its local hour moves with summer
@@ -409,7 +446,10 @@ const pathsFixed = (text, from, repository, stale) =>
       if (!looksLikePath(name) || name.includes('*') || isAbsolute(name)) return all;
       if (repository.pathOf(name)) return all;
       // The file the path meant, if one alone keeps its name under the folders it names, in order.
-      const folders = name.split('/').slice(0, -1).filter((part) => !/^\.+$/.test(part));
+      const folders = name
+        .split('/')
+        .slice(0, -1)
+        .filter((part) => !/^\.+$/.test(part));
       const candidates = (repository.byName.get(basename(name)) ?? []).filter((file) => {
         const parts = file.split('/');
         let at = 0;
@@ -493,7 +533,9 @@ const fileRead = (store, file, text, targets, repository) => {
   const from = front?.end ?? 0;
   if (!front) findings.push({ kind: 'frontmatter', detail: 'none' });
   else {
-    const absent = ['name', 'description', 'type'].filter((field) => !(fieldOf(front.block, field) ?? ''));
+    const absent = ['name', 'description', 'type'].filter(
+      (field) => !(fieldOf(front.block, field) ?? ''),
+    );
     if (absent.length) findings.push({ kind: 'frontmatter', detail: absent.join(', ') });
   }
   for (const found of text.matchAll(WIKILINK)) {
@@ -562,7 +604,8 @@ const storeRead = (store, folders, repositories) => {
   for (const [file, text] of texts) {
     const read = fileRead(store, file, text, targets, repository);
     for (const finding of read.findings) findings.push({ file, ...finding });
-    for (const proposal of read.proposals) proposals.push({ store, file, hash: hashes[file], before: text, ...proposal });
+    for (const proposal of read.proposals)
+      proposals.push({ store, file, hash: hashes[file], before: text, ...proposal });
   }
   const index = readText(join(directory, INDEX));
   hashes[INDEX] = hashOf(index);
@@ -577,15 +620,35 @@ const storeRead = (store, folders, repositories) => {
       tokens: tokensOf(loaded),
       cut: Math.max(0, lines.length - LOADED_LINES),
     };
-    for (const file of files) if (!index.includes(`](${file})`)) findings.push({ file, kind: 'orphan', detail: '' });
+    for (const file of files)
+      if (!index.includes(`](${file})`)) findings.push({ file, kind: 'orphan', detail: '' });
     for (const found of index.matchAll(POINTER))
-      if (!pointsAt(directory, found[1])) findings.push({ file: INDEX, kind: 'dangling', detail: found[1] });
+      if (!pointsAt(directory, found[1]))
+        findings.push({ file: INDEX, kind: 'dangling', detail: found[1] });
     if (lines.length > LONG_INDEX || bytesOf(index) > INDEX_BLOAT)
       findings.push({ file: INDEX, kind: 'long', detail: String(lines.length) });
     const after = indexFixed(directory, index, [...texts.keys()], texts);
-    if (after !== index) proposals.push({ store, file: INDEX, hash: hashes[INDEX], before: index, kind: 'index', after, detail: '' });
+    if (after !== index)
+      proposals.push({
+        store,
+        file: INDEX,
+        hash: hashes[INDEX],
+        before: index,
+        kind: 'index',
+        after,
+        detail: '',
+      });
     const linked = linksFixed(index, targets);
-    if (linked !== index) proposals.push({ store, file: INDEX, hash: hashes[INDEX], before: index, kind: 'link', after: linked, detail: '' });
+    if (linked !== index)
+      proposals.push({
+        store,
+        file: INDEX,
+        hash: hashes[INDEX],
+        before: index,
+        kind: 'link',
+        after: linked,
+        detail: '',
+      });
   }
   return {
     summary: { store, folder, files: texts.size, bytes, index: shown, findings, hashes },
@@ -609,9 +672,17 @@ export const memoryRead = () => {
 // A skill's root, its name and the parts of the path within it, refused unless each is one PONISTRA
 // may write: a root of the engines', a skill's name and at most four plain names below it.
 const skillParts = (file) => {
-  const root = typeof file === 'string' ? SKILL_ROOTS.find((each) => file.startsWith(`${each.root}/`))?.root : undefined;
+  const root =
+    typeof file === 'string'
+      ? SKILL_ROOTS.find((each) => file.startsWith(`${each.root}/`))?.root
+      : undefined;
   const [name, ...parts] = root ? file.slice(root.length + 1).split('/') : [];
-  if (!root || !SKILL_NAME.test(name ?? '') || parts.length > SKILL_DEPTH || !parts.every((part) => SKILL_PART.test(part)))
+  if (
+    !root ||
+    !SKILL_NAME.test(name ?? '') ||
+    parts.length > SKILL_DEPTH ||
+    !parts.every((part) => SKILL_PART.test(part))
+  )
     throw new Refusal(400, 'invalid_file');
   return { root, name, parts };
 };
@@ -697,13 +768,23 @@ const fileAt = (store, file) => {
     return unlinked(root, name, parts);
   }
   if (store === GLOBAL && file === 'CLAUDE.md') return realpathSync(INSTRUCTIONS);
-  if (store === GLOBAL && file === GLOBAL_AGENTS) return join(dirname(realpathSync(INSTRUCTIONS)), file);
-  if (typeof store !== 'string' || !STORE.test(store) || typeof file !== 'string' || !FILE.test(file))
+  if (store === GLOBAL && file === GLOBAL_AGENTS)
+    return join(dirname(realpathSync(INSTRUCTIONS)), file);
+  if (
+    typeof store !== 'string' ||
+    !STORE.test(store) ||
+    typeof file !== 'string' ||
+    !FILE.test(file)
+  )
     throw new Refusal(400, 'invalid_file');
   const directory = join(STORES, store, 'memory');
-  if (!existsSync(directory) || lstatSync(join(STORES, store)).isSymbolicLink()) throw new Refusal(404, 'no_store');
+  if (!existsSync(directory) || lstatSync(join(STORES, store)).isSymbolicLink())
+    throw new Refusal(404, 'no_store');
   const path = join(directory, file);
-  if (existsSync(path) && (lstatSync(path).isSymbolicLink() || dirname(realpathSync(path)) !== realpathSync(directory)))
+  if (
+    existsSync(path) &&
+    (lstatSync(path).isSymbolicLink() || dirname(realpathSync(path)) !== realpathSync(directory))
+  )
     throw new Refusal(400, 'invalid_file');
   return path;
 };
@@ -717,7 +798,8 @@ const fileOf = (store, file) => {
 // since is left as it is and refused.
 const written = ({ store, file, hash, text }) => {
   const path = fileAt(store, file);
-  if (typeof hash !== 'string' || (text !== null && typeof text !== 'string')) throw new Refusal(400, 'invalid_write');
+  if (typeof hash !== 'string' || (text !== null && typeof text !== 'string'))
+    throw new Refusal(400, 'invalid_write');
   if (hashOf(readText(path)) !== hash) throw new Refusal(409, 'changed');
   if (text === null) {
     rmSync(path, { force: true });
@@ -751,7 +833,8 @@ export const memoryAnswered = async (request, path, address, bodyOf) => {
   if (request.method === 'GET' && path === '/ponistra/memory') return memoryRead();
   if (request.method === 'GET' && path === '/ponistra/memory/file')
     return fileOf(address.searchParams.get('store'), address.searchParams.get('file'));
-  if (request.method === 'POST' && path === '/ponistra/memory/write') return written(await bodyOf(request, MEMORY_BODY));
+  if (request.method === 'POST' && path === '/ponistra/memory/write')
+    return written(await bodyOf(request, MEMORY_BODY));
   if (request.method === 'GET' && path === '/ponistra/memory/skills') return skillsListed();
   if (request.method === 'POST' && path === '/ponistra/memory/skills/remove')
     return skillsRemoved(await bodyOf(request, MEMORY_BODY));
@@ -763,7 +846,10 @@ let waiting = null;
 const tell = async () => {
   waiting = null;
   try {
-    const answer = await fetch(TOLD, { method: 'POST', headers: { authorization: `Bearer ${TOKEN}` } });
+    const answer = await fetch(TOLD, {
+      method: 'POST',
+      headers: { authorization: `Bearer ${TOKEN}` },
+    });
     if (!answer.ok) console.error(`PONISTRA refused the change of the memory: ${answer.status}`);
   } catch (error) {
     console.error('PONISTRA was not told of the change of the memory', error);
