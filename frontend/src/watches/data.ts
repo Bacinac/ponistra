@@ -315,9 +315,9 @@ export function useServerSaid() {
       critical && critical.length
         ? critical.map((each) => said(each.kind, each.detail, each.name)).join(' · ')
         : now.label,
-      server.state === 'up'
-        ? server.report?.system
-        : server.heard_at && `${t('computers.seen')} ${formatDate(server.heard_at)}`,
+      server.state !== 'up' &&
+        server.heard_at &&
+        `${t('computers.seen')} ${formatDate(server.heard_at)}`,
     ];
     return {
       state: critical && critical.length ? 'critical' : now.state,

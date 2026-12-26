@@ -18,7 +18,7 @@ import {
   workstation,
 } from './data';
 import { Infrastructure } from './infrastructure';
-import { CHANNELS, useComputerFaults, useComputerState } from './said';
+import { CHANNELS, described, useComputerFaults, useComputerSaid } from './said';
 import { hostsOf, machinesOf } from './order';
 
 /** A computer that follows the test channel, beside its name. */
@@ -122,7 +122,7 @@ function ComputerLine({
   hosts: HostLine[];
 }) {
   const { t } = useI18n();
-  const stateOf = useComputerState();
+  const stateOf = useComputerSaid();
   const faultsOf = useComputerFaults();
   const href = `/computers/${computer.id}`;
   return (
@@ -142,6 +142,7 @@ function ComputerLine({
             <FaultCount faults={faultsOf(computer, summary, hosts)} to={href} />
           </>
         }
+        detail={described(computer, t)}
       >
         {computer.connected &&
           (summary ? (

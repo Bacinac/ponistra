@@ -495,7 +495,7 @@ test('the list says what each computer is and what slows it; removing it offers 
   const { user } = open(`/computers/${ID}/system`);
 
   const side = await screen.findByRole('navigation', { name: 'Infra' });
-  expect(await within(side).findByRole('img', { name: /Ponistra OS 0\.3\.4/ })).toBeTruthy();
+  expect(await within(side).findByText(/^Ponistra OS 0\.3\.4/)).toBeTruthy();
   expect(await within(side).findByRole('img', { name: /^Zagušeno/ })).toBeTruthy();
 
   await user.click((await screen.findAllByRole('button', { name: 'Radnje' }))[0]);

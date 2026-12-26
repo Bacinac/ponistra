@@ -49,7 +49,10 @@ export function ServerSide({ server, opener }: { server: Server; opener: ChoiceR
   return (
     <NavLink {...opener} to={hrefOf(server)} className={`${sideRow} flex-1`}>
       <Status {...said(server)} size={14} />
-      <span className="min-w-0 flex-1 truncate">{server.name}</span>
+      <span className="flex min-w-0 flex-1 flex-col">
+        <span className="truncate">{server.name}</span>
+        <span className="truncate text-xs font-normal text-muted">{server.report?.system}</span>
+      </span>
     </NavLink>
   );
 }
@@ -74,6 +77,7 @@ export function ServerLine({ server }: { server: Server }) {
             <FaultCount faults={faults(server)} to={hrefOf(server)} />
           </>
         }
+        detail={report?.system}
       >
         {report && server.state === 'up' && <Measures report={report} to={hrefOf(server)} />}
       </Line>

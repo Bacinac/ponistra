@@ -94,7 +94,7 @@ import {
   type Sent,
   workstation,
 } from './data';
-import { useComputerSaid, useComputerFaults, useComputerState } from './said';
+import { described, useComputerSaid, useComputerFaults } from './said';
 import { hostsOf, machinesOf, type Machine } from './order';
 import { RemoteHelp } from './RemoteHelp';
 import { MachineScope } from './scope';
@@ -198,7 +198,7 @@ function Side({ listed }: { listed: Listed }) {
   const { pathname } = useLocation();
   const linked = listed.computers.some((computer) => computer.connected);
   const summaries = useSummary(linked);
-  const stateOf = useComputerState();
+  const stateOf = useComputerSaid();
   const faultsOf = useComputerFaults();
   const hostSaid = useHostSaid();
   const servers = useServers();
@@ -357,6 +357,9 @@ function Side({ listed }: { listed: Listed }) {
                         hosts.filter((host) => host.computer === computer.id),
                       )}
                     />
+                  </span>
+                  <span className="truncate text-xs font-normal text-muted">
+                    {described(computer, t)}
                   </span>
                 </span>
               </NavLink>

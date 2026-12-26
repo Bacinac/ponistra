@@ -40,7 +40,7 @@ function raised(computer: Computer) {
 
 /** The system a computer runs, as a server with another Linux names its own: the version and the
  * channel it follows, or the record that replaced it. */
-function described(computer: Computer, t: (key: MessageKey) => string) {
+export function described(computer: Computer, t: (key: MessageKey) => string) {
   if (computer.replaced_by) return replacedBy(computer.replaced_by, t);
   const image = computer.facts.image;
   const channel = image?.channel;
@@ -50,17 +50,6 @@ function described(computer: Computer, t: (key: MessageKey) => string) {
   ]
     .filter(Boolean)
     .join(' · ');
-}
-
-/** A computer's state with the system it runs in the tooltip. */
-export function useComputerState() {
-  const { t } = useI18n();
-  const said = useComputerSaid();
-  return (computer: Computer): Said => {
-    const now = said(computer);
-    const system = computer.replaced_by ? '' : described(computer, t);
-    return { ...now, label: [now.label, system].filter(Boolean).join(' · ') };
-  };
 }
 
 /** What is wrong with a computer, the gravest first: the alerts it raised that last and are not
