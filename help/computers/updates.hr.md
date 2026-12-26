@@ -35,7 +35,7 @@ Računalo samo traži novu sliku svog kanala i priprema je, ali se zbog nje nika
 
 Prvo pokretanje nove slike je proba. Ako njezine provjere zdravlja padnu, računalo se ponovno pokreće, a nakon tri neuspjela pokretanja samo se vraća na prethodnu sliku i tu sliku više nikad ne priprema. Proba i njezin ishod su u zadacima i upozorenjima računala.
 
-Automatsko i ručno ažuriranje uzimaju samo sliku izrađenu nakon pripremljene, odnosno nakon pokrenute kad ništa nije pripremljeno, pa noćna izrada nikad ne preteče izdanje izrađeno nakon nje. Novija slika kanala zamjenjuje pripremljenu; odabrani povratak ostaje na snazi do sljedećeg pokretanja. Noćna izrada vidi se kao verzija s nastavkom `-nightly` i minutom izrade.
+Automatsko i ručno ažuriranje uzimaju samo sliku izrađenu nakon pripremljene, odnosno nakon pokrenute kad ništa nije pripremljeno, pa noćna izrada nikad ne preteče izdanje izrađeno nakon nje. Novija slika kanala zamjenjuje pripremljenu; odabrani povratak ostaje na snazi do sljedećeg pokretanja. Noćna izrada vidi se kao verzija izdanja s još jednim brojem, koji broji noćne izrade tog izdanja.
 
 Ažuriranje mijenja samo sustav. Gosti, podaci, računi i postavke ostaju kakvi jesu.
 

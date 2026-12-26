@@ -162,7 +162,7 @@ def test_a_printer_that_stops_answering_is_a_fault_until_it_answers(printer, sit
     assert (fault.key, fault.kind, fault.severity, fault.name, list(fault.users), fault.url) == (
         f"{site.pk}/{MAC}",
         "printer_offline",
-        "critical",
+        "warning",
         "Printer",
         [1],
         f"/computers/sites/{site.pk}",

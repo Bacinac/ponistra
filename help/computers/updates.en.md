@@ -35,7 +35,7 @@ The computer looks for a new image of its channel by itself and prepares it, but
 
 The first start of a new image is a trial. If its health checks fail, the computer restarts, and after three failed starts it goes back to the previous image by itself and never prepares that image again. The trial and its outcome are in the computer's tasks and alerts.
 
-Automatic and manual updates take only an image built after the one prepared, or the one running when nothing is prepared, so a nightly build never overtakes a release built after it. A newer image of the channel replaces a prepared one; a requested rollback stays in place until the next restart. A nightly build shows as its version with `-nightly` and the minute it was built.
+Automatic and manual updates take only an image built after the one prepared, or the one running when nothing is prepared, so a nightly build never overtakes a release built after it. A newer image of the channel replaces a prepared one; a requested rollback stays in place until the next restart. A nightly build shows as the release's version with one more number, which counts the nightly builds of that release.
 
 An update changes only the system. Guests, data, accounts and settings stay as they are.
 

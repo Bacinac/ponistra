@@ -308,7 +308,7 @@ async def faults():
     """The remembered printers that do not answer, for `health`; looking over the sites' devices
     as the printing menu does finds new ones, and one no longer a device with an address is
     forgotten."""
-    from apps.health.faults import CRITICAL, Fault
+    from apps.health.faults import Fault
 
     await listed()
     devices = {(each.site, each.mac): each for each in await known() if each.address}
@@ -327,7 +327,6 @@ async def faults():
             key=f"{device.site}/{device.mac}",
             kind="printer_offline",
             users=told,
-            severity=CRITICAL,
             name=device.title or device.name,
             detail={"name": device.title or device.name},
             url=f"/computers/sites/{device.site}",
