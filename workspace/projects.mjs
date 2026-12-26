@@ -1295,7 +1295,8 @@ const deferred = () => commandFiles().filter((command) => command.state === 'sen
 const DIRECTIVES = join(AGENT, 'ponistra-directives.json');
 const directives = existsSync(DIRECTIVES) ? JSON.parse(readFileSync(DIRECTIVES, 'utf8')) : {};
 const stops = /^(?:st+a+n+i+|stop+|zaustavi)(?=$|[\s!.,;:–—-])/iu;
-const resumes = /^(?:nastavi(?: s radom| rad| automatiku| objedinjavanje)?|resume|continue)[.!]*$/iu;
+// The owner's word to go on, alone or ahead of an order; never one asked as a question.
+const resumes = /^(?:nastavi|resume|continue)(?=$|[\s!.,;:–—-])(?![\s\S]*\?\s*$)/iu;
 const owner = (command) => !command.auto && ['say', 'answer', 'stop', 'push', 'consolidate'].includes(command.kind);
 const latest = new Map();
 const pendingOwner = new Map();

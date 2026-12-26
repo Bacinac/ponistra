@@ -1020,10 +1020,10 @@ test('owner messages precede queued reports and consolidation, and only the owne
   await new Promise((resolve) => setTimeout(resolve, 650));
   assert.deepEqual(saidTo(session).slice(2), ['nastavi?', 'što se dogodilo?']);
   assert.equal(readJson(join(COMMANDS, '9303.json')).state, 'sent');
-  await say(9308, 'Nastavi.');
+  await say(9308, 'Nastavi sa svim i popravi ovo.');
   await until(() => saidTo(session).length >= 10);
   const messages = saidTo(session);
-  assert.equal(messages[4], 'Nastavi.');
+  assert.equal(messages[4], 'Nastavi sa svim i popravi ovo.');
   assert.equal(messages.filter((text) => text === 'nastavi').length, 1);
   assert.equal(messages.filter((text) => text === 'objedini sam od sebe').length, 1);
   assert.equal(messages.filter((text) => text === 'late handoff').length, 1);
