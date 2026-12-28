@@ -1065,8 +1065,8 @@ export interface Recipe {
    */
   grants?: string[];
   /**
-   * Volumes are custom volumes of the guest pool the agent makes with a container and
-   * deletes with it: what the guest pulls or builds again, kept out of its snapshots.
+   * Volumes are custom volumes of the guest pool the agent makes with the guest and deletes
+   * with it: what the guest pulls or builds again, kept out of its snapshots.
    */
   volumes?: RecipeVolume[];
   /**
@@ -1137,6 +1137,7 @@ export interface GuestUpdates {
   unattended: boolean;
   updated_at?: string;
   restart_since?: string;
+  faults?: string[];
 }
 
 export interface Snapshot {

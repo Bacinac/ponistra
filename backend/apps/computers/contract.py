@@ -1007,6 +1007,7 @@ class GuestUpdates(TypedDict):
     unattended: bool
     updated_at: NotRequired[str]
     restart_since: NotRequired[str]
+    faults: NotRequired[list[str]]
 
 
 class Snapshot(TypedDict):
