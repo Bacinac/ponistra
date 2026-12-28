@@ -2559,10 +2559,37 @@ const repositoryPath = (path) =>
   !/[\x00-\x1f\x7f]/.test(path) &&
   !path.split('/').some((part) => part === '' || part === '.' || part === '..');
 
+// A transcript's last lines, read further back until they hold what is sought or the whole file
+// is read: the tail other readers take is soon filled by a few tool results.
+const backTo = (file, holds) => {
+  if (!existsSync(file)) return [];
+  const size = statSync(file).size;
+  for (let length = TAIL; ; length *= 2) {
+    const lines = linesOf(file, Math.max(0, size - length), Math.min(size, length));
+    if (length >= size || holds(lines)) return lines;
+  }
+};
+
+const resultWith = (lines, text) =>
+  lines
+    .filter((line) => line.includes('"tool_result"'))
+    .map(parsed)
+    .findLast(
+      (entry) =>
+        entry?.type === 'user' &&
+        Array.isArray(entry.message?.content) &&
+        entry.message.content.some(
+          (block) =>
+            block.type === 'tool_result' &&
+            !block.is_error &&
+            typeof block.content === 'string' &&
+            block.content.includes(text),
+        ),
+    );
+
 const evidenced = async (given) => {
   const { folder, session } = callerOf(given);
   const transcript = transcriptOf(keptAt(folder, session), session);
-  const lines = existsSync(transcript) ? tailOf(transcript, statSync(transcript).size) : [];
   const text = textGiven(given.text, 4096);
   if (!given.record || typeof given.record !== 'object') throw new Refusal(400, 'invalid_record');
   const observed = given.record.grade === 'fact' && given.record.origin === 'agent';
@@ -2575,20 +2602,8 @@ const evidenced = async (given) => {
       throw unverified('no_cause: name the repository-relative file the excerpt is from');
     if (text.length < EXCERPT)
       throw unverified(`excerpt_too_short: give at least ${EXCERPT} characters`);
-    const result = lines
-      .map(parsed)
-      .findLast(
-        (entry) =>
-          entry?.type === 'user' &&
-          Array.isArray(entry.message?.content) &&
-          entry.message.content.some(
-            (block) =>
-              block.type === 'tool_result' &&
-              !block.is_error &&
-              typeof block.content === 'string' &&
-              block.content.includes(text),
-          ),
-      );
+    const lines = backTo(transcript, (some) => resultWith(some, text));
+    const result = resultWith(lines, text);
     if (result) {
       at = result.timestamp;
       citation = path;
@@ -2611,7 +2626,8 @@ const evidenced = async (given) => {
     }
     review = { source: text, record: given.record };
   } else {
-    const said = saidIn(lines);
+    const owned = (some) => saidIn(some).filter((each) => each.role === 'user');
+    const said = saidIn(backTo(transcript, (some) => owned(some).length >= OWNER_REACH));
     const owner = said.flatMap((each, index) => (each.role === 'user' ? [index] : []));
     const cited = owner.slice(-OWNER_REACH).findLast((index) => said[index].text?.trim() === text);
     if (cited === undefined || !said[cited].at)

@@ -288,9 +288,15 @@ test('a chat opens a round it coordinates, its chats report to it, and messages 
         '2026-12-26T10:01:00Z',
       ) +
       line('user', 'it is intended', '2026-12-26T10:02:00.000Z') +
+      line(
+        'user',
+        [{ type: 'tool_result', tool_use_id: 'read', content: 'x'.repeat(1024 * 1024) }],
+        '2026-12-26T10:02:30.000Z',
+      ) +
       line('user', 'is it written now', '2026-12-26T10:03:00.000Z'),
   );
-  // A short answer stays citable after the owner says more, read with the question it answers.
+  // A short answer stays citable after the owner says more, read with the question it answers,
+  // however much the tools said since.
   for (const text of ['divide the work', 'it is intended'])
     assert.equal(await evidence(text), 'memory_reviewer_unavailable');
   assert.match(await evidence('it is'), /^unverified_source: not_an_owner_message/);
