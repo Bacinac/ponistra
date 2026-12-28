@@ -924,6 +924,37 @@ test('the machine enrolls in a Ponistra with its code, warns of a key left behin
   );
 });
 
+test('a machine pinned to a version switches to either channel, one pinned by digest to none', async () => {
+  const user = userEvent.setup();
+  stub({
+    ...signedIn('desktop'),
+    'GET /api/v1/image': {
+      body: image({ follows: 'ghcr.io/bacinac/ponistra-os:0.2.200', channel: '' }),
+    },
+    'POST /api/v1/image/channel': { status: 202, body: {} },
+  });
+  open('/system');
+  expect(await screen.findByText('Pinned image')).toBeTruthy();
+  expect(screen.getByRole('button', { name: 'Switch to test' })).toBeTruthy();
+  await user.click(screen.getByRole('button', { name: 'Switch to stable' }));
+  await waitFor(() =>
+    expect(calls.find((call) => call.path === '/api/v1/image/channel')?.body).toEqual({
+      channel: 'stable',
+    }),
+  );
+
+  cleanup();
+  stub({
+    ...signedIn('desktop'),
+    'GET /api/v1/image': {
+      body: image({ follows: 'ghcr.io/bacinac/ponistra-os@sha256:abc', channel: '' }),
+    },
+  });
+  open('/system');
+  expect(await screen.findByText('Pinned image')).toBeTruthy();
+  expect(screen.queryByRole('button', { name: /^Switch to/ })).toBeNull();
+});
+
 test('Update is offered once a check has found an image newer than the one booted', async () => {
   const deployment = (digest: string) => ({
     image: 'ghcr.io/bacinac/ponistra-os:stable',

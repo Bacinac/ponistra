@@ -20,7 +20,7 @@ Ponistra OS updates a computer as a whole image: a new one is prepared in the ba
 ### The channel
 
 1. Under {t:machine.channel} is {t:machine.channel.stable}, {t:machine.channel.test} or {t:machine.channel.pinned}.
-2. Press {t:machine.channel.toTest} or {t:machine.channel.toStable}. The image of that channel is prepared for the next restart.
+2. Press {t:machine.channel.toTest} or {t:machine.channel.toStable}. With {t:machine.channel.pinned} both are offered, unless the image is pinned by digest. The image of that channel is prepared for the next restart.
 
 ### The role
 

@@ -20,7 +20,7 @@ Ponistra OS ažurira računalo kao cijelu sliku: nova se priprema u pozadini i p
 ### Kanal
 
 1. Pod {t:machine.channel} piše {t:machine.channel.stable}, {t:machine.channel.test} ili {t:machine.channel.pinned}.
-2. Pritisnite {t:machine.channel.toTest} ili {t:machine.channel.toStable}. Slika tog kanala priprema se za sljedeće ponovno pokretanje.
+2. Pritisnite {t:machine.channel.toTest} ili {t:machine.channel.toStable}. Uz {t:machine.channel.pinned} nude se oba, osim ako je slika prikovana sažetkom. Slika tog kanala priprema se za sljedeće ponovno pokretanje.
 
 ### Uloga
 

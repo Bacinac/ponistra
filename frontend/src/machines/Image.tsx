@@ -48,6 +48,12 @@ export function Image({ os }: { os: Machine['os'] }) {
   );
 }
 
+const CHANNELS: Exclude<Channel, ''>[] = ['stable', 'test'];
+const TO_CHANNEL = {
+  stable: 'machine.channel.toStable',
+  test: 'machine.channel.toTest',
+} as const satisfies Record<Exclude<Channel, ''>, MessageKey>;
+
 const ACTIONS: { action: Exclude<ImageAction, 'role' | 'channel'>; label: MessageKey }[] = [
   { action: 'check', label: 'machine.image.check' },
   { action: 'update', label: 'machine.image.update' },
@@ -83,8 +89,7 @@ function ImageParts({
   const running = !!job && !job.finished_at;
   const newer =
     !!image.available && image.available.digest !== (image.staged ?? image.booted)?.digest;
-  const toChannel =
-    image.channel === 'test' ? 'machine.channel.toStable' : 'machine.channel.toTest';
+  const targets = CHANNELS.filter((channel) => channel !== image.channel);
   const versions: [MessageKey, Deployment | null][] = [
     ['machine.image.booted', image.booted],
     ['machine.image.staged', image.staged],
@@ -181,17 +186,18 @@ function ImageParts({
       <Headed
         heading={t('machine.channel')}
         action={
-          image.channel && (
-            <Button
-              disabled={running || switchChannel.isPending}
-              onClick={() =>
-                asked(t(toChannel), () =>
-                  switchChannel.mutate(image.channel === 'test' ? 'stable' : 'test'),
-                )
-              }
-            >
-              {t(toChannel)}
-            </Button>
+          !image.follows.includes('@') && (
+            <div className="flex flex-wrap gap-2">
+              {targets.map((channel) => (
+                <Button
+                  key={channel}
+                  disabled={running || switchChannel.isPending}
+                  onClick={() => asked(t(TO_CHANNEL[channel]), () => switchChannel.mutate(channel))}
+                >
+                  {t(TO_CHANNEL[channel])}
+                </Button>
+              ))}
+            </div>
           )
         }
       >
