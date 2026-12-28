@@ -240,13 +240,18 @@ test('memory evidence is reviewed with the subscription and no tools', async () 
     if (!process.env.CLAUDE_CODE_OAUTH_TOKEN || process.env.ANTHROPIC_API_KEY || !process.argv.includes('--strict-mcp-config') || process.argv[process.argv.indexOf('--tools') + 1] !== '') process.exit(1);
     let input = '';
     const said = { directive: 'MATCH', explained: 'MATCH\\n\\nEvery claim follows.', question: 'REVIEW', doubted: 'REVIEW\\n\\nTwo claims go beyond it.' };
-    process.stdin.on('data', part => input += part).on('end', () => console.log(said[JSON.parse(input).text] ?? 'MATCHES, I think'));
+    process.stdin.on('data', part => input += part).on('end', () => console.log(said[JSON.parse(input).answer] ?? 'MATCHES, I think'));
   `,
     { mode: 0o700 },
   );
-  assert.equal(await confirmsDecision(binary, 'chat', 'directive', {}), true);
-  assert.equal(await confirmsDecision(binary, 'chat', 'explained', {}), true);
-  assert.equal(await confirmsDecision(binary, 'chat', 'question', {}), false);
-  assert.equal(await confirmsDecision(binary, 'chat', 'doubted', {}), false);
-  await assert.rejects(confirmsDecision(binary, 'chat', 'unclear', {}), /invalid_memory_review/);
+  const judged = (answer) => confirmsDecision(binary, 'chat', { question: '', answer, record: {} });
+  assert.deepEqual(await judged('directive'), { confirmed: true, why: null });
+  assert.deepEqual(await judged('explained'), { confirmed: true, why: null });
+  assert.deepEqual(await judged('question'), { confirmed: false, why: null });
+  // Its reason for a refusal is told the chat, which can then say what is missing.
+  assert.deepEqual(await judged('doubted'), {
+    confirmed: false,
+    why: 'Two claims go beyond it.',
+  });
+  await assert.rejects(judged('unclear'), /invalid_memory_review/);
 });

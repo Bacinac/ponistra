@@ -51,7 +51,7 @@ Obrazac ima polja:
 1. Agent piše zapis na engleskom alatom `memory_write`. Ponistra zasebno provjerava jezik naslova, sažetka, teksta, obrazloženja i uputa, uključujući pri predaji i primjeni prijedloga. Naredbe stavite između obrnutih jednostrukih navodnika, a doslovne primjere u navodnike. Za činjenicu navodi izvor u polju `cause` i točan izvadak iz datoteke zadnje predaje koda ili rezultata alata u polju `evidence`. Bez dokaza nova se činjenica sprema kao neprovjerena i ne prikazuje agentima.
 2. Zapis istog imena se mijenja, a prethodno stanje ostaje kao revizija.
 3. Za provjereni zapis Ponistra osvježava objavljene upute.
-4. Za već donesenu odluku agent u `evidence` prenosi posljednju poruku vlasnika. Radni prostor uspoređuje poruku s razgovorom, a Claude Code zasebno provjerava značenje. Potvrđena radna pravila i preferencije bez sukoba upisuju se automatski. Obvezne granice, zamjene, izmjene priloženih datoteka i neriješene odluke prikazuju se na kartici [Memorija agenta](help:agents/memory).
+4. Za već donesenu odluku agent u `evidence` prenosi jednu cijelu poruku vlasnika među njegovih posljednjih deset. Radni prostor pronalazi poruku u razgovoru, a Claude Code zasebno provjerava njezino značenje zajedno s onim što je agent rekao neposredno prije nje i onim što je vlasnik rekao nakon nje. Izmjena postojećeg zapisa provjerava se po poljima i redcima koje mijenja, a ne po cijelom zapisu. Odbijeni upis navodi provjeru koja nije prošla, a kad se značenje ne podudara, i razlog provjere. Potvrđena radna pravila i preferencije bez sukoba upisuju se automatski. Obvezne granice, zamjene, izmjene priloženih datoteka i neriješene odluke prikazuju se na kartici [Memorija agenta](help:agents/memory).
 
 ### Uklanjanje zapisa
 

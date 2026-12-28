@@ -170,6 +170,53 @@ def health(owner, agent_id: int | None, scope_key: str) -> dict:
     return {"records": len(records), "skills": len(skills), "issues": issues}
 
 
+def _standing(owner, agent_id: int | None, scope: Scope | None, name: str, locked=False):
+    """The record of that name the agent may write over, none with none there; one it may not
+    see refused, unless an unverified one no agent was given."""
+    records = Record.objects.select_for_update() if locked else Record.objects
+    standing = records.filter(owner=owner, scope=scope, name=name).first()
+    if (
+        standing
+        and not _given(owner.pk, agent_id, LOCAL).filter(pk=standing.pk).exists()
+        and (
+            standing.state != Record.State.UNVERIFIED
+            or standing.agents.exists()
+            or standing.sensitivity not in LOCAL
+        )
+    ):
+        raise Refused(404, "no_record")
+    return standing
+
+
+def _over(standing: Record | None, given: dict) -> dict:
+    """`given` as written over the record standing: an agent's by default, its files those there
+    with the ones given set and those given as null removed."""
+    given = {"origin": Record.Origin.AGENT} | given
+    if isinstance(given.get("files"), dict):
+        files = dict(standing.files) if standing else {}
+        for path, text in given["files"].items():
+            if text is None:
+                files.pop(path, None)
+            else:
+                files[path] = text
+        given["files"] = files
+    return given
+
+
+def reviewed(
+    owner, agent_id: int | None, scope_key: str | None, name: str, given: dict
+) -> dict | None:
+    """What a write of `given` would change of the record of that name, `{stands, change}` with
+    the hook it stands under, for the reviewer of its evidence to judge the change instead of the
+    whole record; none for a new record."""
+    name = name.strip() if isinstance(name, str) else ""
+    standing = _standing(owner, agent_id, scope_of(owner, scope_key), name)
+    if standing is None:
+        return None
+    values = entry.checked(_over(standing, given), standing, name)
+    return {"stands": standing.hook, "change": entry.altered(standing, values)}
+
+
 @transaction.atomic
 def written(
     owner,
@@ -186,18 +233,9 @@ def written(
     """Keep the original decision separate from the agent's attribution of it."""
     scope = scope_of(owner, scope_key)
     name = name.strip() if isinstance(name, str) else ""
-    given = {"origin": Record.Origin.AGENT} | given
-    standing = (
-        Record.objects.select_for_update().filter(owner=owner, scope=scope, name=name).first()
-    )
+    standing = _standing(owner, agent_id, scope, name, locked=True)
+    given = _over(standing, given)
     visible = _given(owner.pk, agent_id, LOCAL)
-    if standing and not visible.filter(pk=standing.pk).exists():
-        if (
-            standing.state != Record.State.UNVERIFIED
-            or standing.agents.exists()
-            or standing.sensitivity not in LOCAL
-        ):
-            raise Refused(404, "no_record")
     previous = entry.replaced_ones(owner.pk, scope, replaces, name) if replaces else []
     if any(not visible.filter(pk=old.pk).exists() for old in previous):
         raise Refused(404, "no_replaced")
@@ -205,17 +243,13 @@ def written(
         old and old.grade == Record.Grade.RULE for old in [standing, *previous]
     ):
         raise Refused(409, "rule_requires_decision")
-    if isinstance(given.get("files"), dict):
-        files = dict(standing.files) if standing else {}
-        for path, text in given["files"].items():
-            if text is None:
-                files.pop(path, None)
-            else:
-                files[path] = text
-        given["files"] = files
     values = entry.checked(given, standing, name)
     if source and not source.get("confirmed"):
-        raise Refused(409, "unverified_source")
+        why = source.get("why") or "the reviewer did not confirm it"
+        raise Refused(409, f"unverified_source: not_confirmed: {why}")
+    # The reviewer judged what the write changed of the record as it stood then.
+    if source and "change" in source and source["change"] != entry.altered(standing, values):
+        raise Refused(409, "unverified_source: record_changed_while_reviewed")
     if source:
         given["cause"] = (
             source.get("citation") or f"Conversation {source['session']} at {source['at']}"

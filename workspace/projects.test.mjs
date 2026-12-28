@@ -255,10 +255,18 @@ test('a chat opens a round it coordinates, its chats report to it, and messages 
     args.find((each) => each.startsWith('--mcp-config=')).slice('--mcp-config='.length),
   ).mcpServers.ponistra;
   assert.equal(server.headers['X-Ponistra-Chat'], lead);
-  assert.equal(
-    (await asked('POST', 'agents/evidence', { caller: lead, text: 'wrong', record: {} })).body
-      .error,
-    'unverified_source',
+  const evidence = async (text, record = {}) =>
+    (await asked('POST', 'agents/evidence', { caller: lead, text, record })).body.error;
+  assert.match(await evidence('wrong'), /^unverified_source: not_an_owner_message: /);
+  // A fact observed names the check it failed; a SvelteKit route is a path like any other.
+  const observed = (cause) => ({ grade: 'fact', origin: 'agent', cause });
+  assert.match(await evidence('short', observed('a.ts')), /^unverified_source: excerpt_too_short/);
+  const excerpt = '@max-md:[--fp-mark:0.85]';
+  assert.match(await evidence(excerpt, observed('')), /^unverified_source: no_cause/);
+  assert.match(await evidence(excerpt, observed('../x')), /^unverified_source: cause_not_a_path/);
+  assert.match(
+    await evidence(excerpt, observed('ui/src/routes/(app)/[id]/+page.svelte')),
+    /^unverified_source: not_at_head: /,
   );
   // The owner's own words reach the reviewer, which has no account to ask here and is named so.
   const spoken = join(
@@ -269,14 +277,23 @@ test('a chat opens a round it coordinates, its chats report to it, and messages 
     `${coordinator}.jsonl`,
   );
   mkdirSync(dirname(spoken), { recursive: true });
+  const line = (type, content, timestamp) =>
+    `${JSON.stringify({ type, timestamp, message: { role: type, content } })}\n`;
   writeFileSync(
     spoken,
-    `${JSON.stringify({ type: 'user', timestamp: '2026-12-26T10:00:00.000Z', message: { content: 'divide the work' } })}\n`,
+    line('user', 'divide the work', '2026-12-26T10:00:00.000Z') +
+      line(
+        'assistant',
+        [{ type: 'text', text: 'Is the density intended?' }],
+        '2026-12-26T10:01:00Z',
+      ) +
+      line('user', 'it is intended', '2026-12-26T10:02:00.000Z') +
+      line('user', 'is it written now', '2026-12-26T10:03:00.000Z'),
   );
-  assert.deepEqual(
-    await asked('POST', 'agents/evidence', { caller: lead, text: 'divide the work', record: {} }),
-    { status: 409, body: { error: 'memory_reviewer_unavailable' } },
-  );
+  // A short answer stays citable after the owner says more, read with the question it answers.
+  for (const text of ['divide the work', 'it is intended'])
+    assert.equal(await evidence(text), 'memory_reviewer_unavailable');
+  assert.match(await evidence('it is'), /^unverified_source: not_an_owner_message/);
   rmSync(spoken);
 
   assert.deepEqual(await asked('POST', 'agents/chats', {}), {

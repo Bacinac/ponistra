@@ -1337,17 +1337,19 @@ async def memory_write(
     }
     if level is not None:
         given["level"] = level
-    source = None
-    if evidence:
-        source = await _in_workspace(
-            ctx,
-            "evidence",
-            {"text": evidence, "record": {**given, "scope": scope, "name": name, "reason": reason}},
-        )
     if said_on:
         given["said_on"] = said_on
     if files is not None:
         given["files"] = files
+    source = None
+    if evidence:
+        # A change to a record there is judged by what it changes, not by the whole record.
+        standing = await call(recall.reviewed, grant.user, grant.client_id, scope, name, given)
+        record = {"scope": scope, "name": name, "reason": reason}
+        record |= {field: given[field] for field in ("grade", "origin", "cause")}
+        record |= standing or given
+        answer = await _in_workspace(ctx, "evidence", {"text": evidence, "record": record})
+        source = {**answer, "change": standing and standing["change"]}
     return await call(
         recall.written,
         grant.user,

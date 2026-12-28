@@ -481,7 +481,10 @@ async def test_an_agent_writes_finds_and_reads_its_users_memory_and_asks_for_its
 ):
     async def evidence(ctx, path, given):
         assert path == "evidence" and given["text"] == "Check deployment before pushing."
+        reviewed.append(given["record"])
         return {"session": "workspace", "confirmed": True, "citation": "check.sh"}
+
+    reviewed = []
 
     monkeypatch.setattr("apps.agents.tools._in_workspace", evidence)
     monkeypatch.setattr("apps.memory.entry.published", lambda owner, scope: [])
@@ -515,6 +518,21 @@ async def test_an_agent_writes_finds_and_reads_its_users_memory_and_asks_for_its
         body="Push waits for tests.",
     )
     assert written == {"scope": "ponistra", "name": "project-gate", "published": []}
+    assert reviewed.pop()["body"] == "Push waits for tests."
+    # A change to it is reviewed by what it changes, not by the record whole.
+    await doors.call(
+        "memory_write",
+        scope="ponistra",
+        name="project-gate",
+        cause="Deployment check in scripts/check.sh",
+        evidence="Check deployment before pushing.",
+        hook="gate",
+        body="Push waits for tests.\nA deploy waits for the gate.",
+        reason="Deploys",
+    )
+    change = reviewed.pop()
+    assert "body" not in change and change["stands"] == "gate"
+    assert change["change"] == {"body": {"removed": [], "added": ["A deploy waits for the gate."]}}
     asked = await doors.call(
         "memory_write",
         scope="ponistra",
@@ -533,7 +551,7 @@ async def test_an_agent_writes_finds_and_reads_its_users_memory_and_asks_for_its
     found = await doors.call("memory_search", query="gate")
     assert [record["name"] for record in found["records"]] == ["project-gate"]
     read = await doors.call("memory_read", scope="ponistra", name="project-gate")
-    assert (read["body"], read["grade"]) == ("Push waits for tests.", "fact")
+    assert read["body"] == "Push waits for tests.\nA deploy waits for the gate."
     prompt = await doors.call("memory_prompt", scope="ponistra", budget=2000)
     assert "- izdanje `[ponistra/deploy]`" in prompt["prompt"]
     assert "ponistra/project-gate" in prompt["prompt"]

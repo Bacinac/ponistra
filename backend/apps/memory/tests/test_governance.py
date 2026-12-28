@@ -61,6 +61,44 @@ def test_a_source_claim_alone_cannot_publish_or_replace_a_rule(owner, scopes):
     )
 
 
+HOOK = "What the next audit must not flag again."
+
+
+def test_a_change_to_a_verified_record_is_reviewed_by_the_lines_it_adds(owner, scopes):
+    _, project = scopes
+    body = "- Marks on a tablet are dense.\n- The gate runs at night."
+    Record.objects.create(
+        owner=owner, scope=project, name="ledger", grade="fact", hook=HOOK, body=body
+    )
+    given = {
+        "grade": "fact",
+        "origin": "owner",
+        "hook": HOOK,
+        "body": body + "\n- The density of floor plan marks on a phone is intentional.",
+    }
+    standing = recall.reviewed(owner, None, "ponistra", "ledger", given)
+    added = {
+        "removed": [],
+        "added": ["- The density of floor plan marks on a phone is intentional."],
+    }
+    assert standing == {
+        "stands": HOOK,
+        "change": {"body": added},
+    }
+    with pytest.raises(Refused, match="unverified_source: evidence_required"):
+        recall.written(owner, "Astra", "ponistra", "ledger", given)
+    stale = DECISION | {"change": {"body": {"removed": [], "added": ["- Other."]}}}
+    with pytest.raises(Refused, match="record_changed_while_reviewed"):
+        recall.written(owner, "Astra", "ponistra", "ledger", given, source=stale)
+    refused = DECISION | {"confirmed": False, "why": "The answer is about tablets.", "change": None}
+    with pytest.raises(Refused, match="not_confirmed: The answer is about tablets."):
+        recall.written(owner, "Astra", "ponistra", "ledger", given, source=refused)
+    recall.written(owner, "Astra", "ponistra", "ledger", given, source=DECISION | standing)
+    record = Record.objects.get(name="ledger")
+    assert record.body.endswith("is intentional.") and record.state == Record.State.VERIFIED
+    assert recall.reviewed(owner, None, "ponistra", "new-one", given) is None
+
+
 def test_controlled_kinds_levels_and_language():
     for field, value in [
         ("level", "huge"),

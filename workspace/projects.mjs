@@ -2543,6 +2543,110 @@ const reportedBy = (given) => {
   return { round: found.id, state: given.state, at };
 };
 
+// A memory write's evidence, checked before a reviewer judges the record or its change by it: an
+// exact excerpt of a tool's result or of a file at HEAD for a fact the agent observed, one whole
+// message of the owner's among their last few for a decision, read with what the agent said before
+// it and what the owner said after. A refusal names the check that failed.
+const OWNER_REACH = 10;
+const QUESTION = 4000;
+const LATER = 8000;
+const EXCERPT = 16;
+const unverified = (why) => new Refusal(409, `unverified_source: ${why}`);
+
+const repositoryPath = (path) =>
+  path.length <= 500 &&
+  !path.startsWith('/') &&
+  !/[\x00-\x1f\x7f]/.test(path) &&
+  !path.split('/').some((part) => part === '' || part === '.' || part === '..');
+
+const evidenced = async (given) => {
+  const { folder, session } = callerOf(given);
+  const transcript = transcriptOf(keptAt(folder, session), session);
+  const lines = existsSync(transcript) ? tailOf(transcript, statSync(transcript).size) : [];
+  const text = textGiven(given.text, 4096);
+  if (!given.record || typeof given.record !== 'object') throw new Refusal(400, 'invalid_record');
+  const observed = given.record.grade === 'fact' && given.record.origin === 'agent';
+  let at;
+  let citation;
+  let review;
+  if (observed) {
+    const path = given.record.cause;
+    if (typeof path !== 'string' || !path.trim())
+      throw unverified('no_cause: name the repository-relative file the excerpt is from');
+    if (text.length < EXCERPT)
+      throw unverified(`excerpt_too_short: give at least ${EXCERPT} characters`);
+    const result = lines
+      .map(parsed)
+      .findLast(
+        (entry) =>
+          entry?.type === 'user' &&
+          Array.isArray(entry.message?.content) &&
+          entry.message.content.some(
+            (block) =>
+              block.type === 'tool_result' &&
+              !block.is_error &&
+              typeof block.content === 'string' &&
+              block.content.includes(text),
+          ),
+      );
+    if (result) {
+      at = result.timestamp;
+      citation = path;
+    } else {
+      if (!repositoryPath(path))
+        throw unverified('cause_not_a_path: give a repository-relative file at HEAD');
+      const options = { cwd: folder, timeout: 3000, maxBuffer: 1024 * 1024 };
+      let commit;
+      let content;
+      try {
+        commit = (await gitAsked('git', ['rev-parse', 'HEAD'], options)).stdout.trim();
+        content = (await gitAsked('git', ['show', `${commit}:${path}`], options)).stdout;
+      } catch {
+        throw unverified(`not_at_head: ${path} is not a file at HEAD`);
+      }
+      if (!content.includes(text))
+        throw unverified(`excerpt_not_found: neither in a tool result nor in ${path} at HEAD`);
+      citation = `${commit}:${path}`;
+      at = saidIn(lines).findLast((each) => each.role === 'user')?.at;
+    }
+    review = { source: text, record: given.record };
+  } else {
+    const said = saidIn(lines);
+    const owner = said.flatMap((each, index) => (each.role === 'user' ? [index] : []));
+    const cited = owner.slice(-OWNER_REACH).findLast((index) => said[index].text?.trim() === text);
+    if (cited === undefined || !said[cited].at)
+      throw unverified(
+        `not_an_owner_message: give one whole message of the owner's among their last ${OWNER_REACH}`,
+      );
+    const before = owner.findLast((index) => index < cited) ?? -1;
+    const later = owner.filter((index) => index > cited).map((index) => said[index].text);
+    if (later.join('\n').length > LATER)
+      throw unverified('owner_message_too_far_back: the owner has said too much since');
+    at = said[cited].at;
+    review = {
+      question: said
+        .slice(before + 1, cited)
+        .filter((each) => each.role === 'assistant')
+        .map((each) => each.text)
+        .join('\n\n')
+        .slice(-QUESTION),
+      answer: text,
+      later,
+      record: given.record,
+    };
+  }
+  const { confirmed, why } = await confirmsDecision(
+    claude.agent(),
+    session,
+    review,
+    observed,
+  ).catch((error) => {
+    // A reviewer that cannot be asked or read is named to the chat, not told as a workspace gone.
+    throw reasonOf(error) ? new Refusal(409, reasonOf(error)) : error;
+  });
+  return { session, at, confirmed, why, citation };
+};
+
 const agentsAnswered = async (request, path) => {
   const [, asked] = AGENTS.exec(path);
   if (request.method !== 'POST') throw new Refusal(405, 'method_not_allowed');
@@ -2557,63 +2661,7 @@ const agentsAnswered = async (request, path) => {
     if (!validState({ ...state, ...given.state })) throw new Refusal(400, 'invalid_state');
     return remember(session, { ...current, ...given.state });
   }
-  if (asked === 'evidence') {
-    const { folder, session } = callerOf(given);
-    const transcript = transcriptOf(keptAt(folder, session), session);
-    const lines = existsSync(transcript) ? tailOf(transcript, statSync(transcript).size) : [];
-    const last = saidIn(lines).findLast((each) => each.role === 'user');
-    const text = textGiven(given.text, 4096);
-    if (!given.record || typeof given.record !== 'object') throw new Refusal(400, 'invalid_record');
-    const observed = given.record.grade === 'fact' && given.record.origin === 'agent';
-    let at = last?.at;
-    let citation;
-    if (observed) {
-      const path = given.record.cause;
-      if (typeof path !== 'string' || !path.trim() || text.length < 16)
-        throw new Refusal(409, 'unverified_source');
-      const result = lines
-        .map(parsed)
-        .findLast(
-          (entry) =>
-            entry?.type === 'user' &&
-            Array.isArray(entry.message?.content) &&
-            entry.message.content.some(
-              (block) =>
-                block.type === 'tool_result' &&
-                !block.is_error &&
-                typeof block.content === 'string' &&
-                block.content.includes(text),
-            ),
-        );
-      if (result) {
-        at = result.timestamp;
-        citation = path;
-      } else {
-        if (!/^[\w.-]+(?:\/[\w.-]+)*$/.test(path) || path.split('/').includes('..'))
-          throw new Refusal(409, 'unverified_source');
-        const options = { cwd: folder, timeout: 3000, maxBuffer: 1024 * 1024 };
-        try {
-          const commit = (await gitAsked('git', ['rev-parse', 'HEAD'], options)).stdout.trim();
-          const content = (await gitAsked('git', ['show', commit + ':' + path], options)).stdout;
-          if (content.includes(text)) citation = commit + ':' + path;
-        } catch {
-          throw new Refusal(409, 'unverified_source');
-        }
-      }
-      if (!citation) throw new Refusal(409, 'unverified_source');
-    } else if (!last?.at || last.text?.trim() !== text) throw new Refusal(409, 'unverified_source');
-    const confirmed = await confirmsDecision(
-      claude.agent(),
-      session,
-      text,
-      given.record,
-      observed,
-    ).catch((error) => {
-      // A reviewer that cannot be asked or read is named to the chat, not told as a workspace gone.
-      throw reasonOf(error) ? new Refusal(409, reasonOf(error)) : error;
-    });
-    return { session, at, confirmed, citation };
-  }
+  if (asked === 'evidence') return evidenced(given);
   if (asked === 'message') return messaged(given);
   if (asked === 'rounds') return roundOpened(given);
   if (asked === 'round') return roundMarked(given);

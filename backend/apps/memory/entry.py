@@ -6,6 +6,7 @@ its text is refused, mechanically and without a model."""
 import logging
 import re
 from datetime import date
+from difflib import SequenceMatcher
 from functools import cache
 
 from django.db.models import FloatField, Func, Value
@@ -141,6 +142,45 @@ def _files(value, skill: bool) -> dict:
     if sum(len(text.encode()) for text in value.values()) > SKILL_BYTES:
         raise Refused(413, "skill_too_large")
     return dict(sorted(value.items()))
+
+
+# The fields a reviewer of a change sees as they were and become; the texts it sees by lines.
+REVIEWED = ("grade", "load", "kind", "title", "hook", "priority", "sensitivity", "step")
+
+
+def _lines(before: str, after: str) -> dict | None:
+    old, new = before.splitlines(), after.splitlines()
+    removed, added = [], []
+    for tag, i1, i2, j1, j2 in SequenceMatcher(None, old, new, autojunk=False).get_opcodes():
+        if tag != "equal":
+            removed += [line for line in old[i1:i2] if line.strip()]
+            added += [line for line in new[j1:j2] if line.strip()]
+    return {"removed": removed, "added": added} if removed or added else None
+
+
+def altered(record: Record | None, values: dict) -> dict | None:
+    """What `values`, as `checked` gives them, change of the record: each field of `REVIEWED`
+    as it was and becomes, each text and file by the lines it removes and adds; none for a new
+    record."""
+    if record is None:
+        return None
+    change: dict = {
+        field: {"before": getattr(record, field), "after": values[field]}
+        for field in REVIEWED
+        if getattr(record, field) != values[field]
+    }
+    if record.valid_until != values["valid_until"]:
+        change["valid_until"] = {
+            "before": record.valid_until and record.valid_until.isoformat(),
+            "after": values["valid_until"] and values["valid_until"].isoformat(),
+        }
+    texts = {field: (getattr(record, field), values[field]) for field in ("body", "why", "how")}
+    for path in sorted(set(record.files) | set(values["files"])):
+        texts[f"files/{path}"] = (record.files.get(path, ""), values["files"].get(path, ""))
+    for field, (before, after) in texts.items():
+        if lines := _lines(before, after):
+            change[field] = lines
+    return change
 
 
 def checked(given: dict, record: Record | None = None, name: str | None = None) -> dict:
@@ -349,7 +389,7 @@ def entered(
     if state == Record.State.VERIFIED:
         values["verified_on"] = timezone.localdate()
     if state == Record.State.UNVERIFIED and (replaces or (record and record.state != state)):
-        raise Refused(409, "unverified_source")
+        raise Refused(409, "unverified_source: evidence_required")
     if record is None:
         alike = [] if new else _alike(owner, scope, name, values["hook"])
         if alike:
