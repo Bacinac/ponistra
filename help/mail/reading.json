@@ -14,7 +14,7 @@
   ],
   "describes": {
     "frontend/src/mail.tsx#Reader": "78d025c4f4e0",
-    "frontend/src/mail.tsx#Attachments": "acfaad930023",
+    "frontend/src/mail.tsx#Attachments": "d1f2226f89b0",
     "frontend/src/mail.tsx#InvitationCard": "6382b438e84b",
     "frontend/src/mailBody.tsx#HtmlBody": "b340f39a1ff6",
     "backend/apps/mail/views.py#message": "eed00eaa449f",

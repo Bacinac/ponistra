@@ -1,8 +1,10 @@
+import threading
 from datetime import UTC, datetime
 
 import pytest
+from django.db import connection, connections, transaction
 
-from apps.mail import taking
+from apps.mail import correspondents, taking
 from apps.mail.models import Account, Correspondent, Folder, Source
 from apps.users.models import User
 
@@ -151,3 +153,37 @@ def test_the_mail_waiting_is_unread_from_people_the_user_writes_to_and_what_they
     found = client.get("/api/mail/waiting").json()
     assert sorted(each["subject"] for each in found["messages"]) == ["2", "5"]
     assert found["count"] == 2
+
+
+@pytest.mark.django_db(transaction=True)
+def test_noting_people_waits_for_an_account_being_removed_without_holding_them(account):
+    inbox = source(account, "inbox")
+    kept = taking.took(inbox, mail("Message-ID: <1@x>", "From: Ana <ana@example.com>"), {})
+    people = correspondents.of(kept, correspondents.own(account.owner_id), "inbox")
+    removed, waiting = threading.Event(), threading.Event()
+
+    def noting():
+        try:
+            with transaction.atomic():
+                waiting.set()
+                correspondents.noted(kept, people, {})
+        finally:
+            connections.close_all()
+
+    with transaction.atomic():
+        Account.objects.select_for_update().get(pk=account.pk)
+        thread = threading.Thread(target=noting)
+        thread.start()
+        assert waiting.wait(10)
+        with connection.cursor() as cursor:
+            held = "SELECT count(*) FROM pg_stat_activity WHERE wait_event_type = 'Lock'"
+            for _ in range(100):
+                cursor.execute(held)
+                if cursor.fetchone()[0]:
+                    break
+                removed.wait(0.05)
+            else:
+                pytest.fail("noting the people did not wait for the account")
+            cursor.execute("SELECT id FROM mail_correspondent FOR UPDATE NOWAIT")
+    thread.join()
+    assert Correspondent.objects.get().heard == 2

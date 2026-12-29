@@ -109,6 +109,15 @@ SAID = [
         "Snapshots of guest dida hold 12.4 GB of its root's 20.0 GB (62 %): delete older snapshots",
     ),
     (
+        "guest-memory",
+        "media",
+        {"kills": 11, "last": "2026-12-23T07:11:00Z", "process": "gunicorn"},
+        "Gost media ostao je bez memorije: jezgra je u zadnja 24 sata ubila 11 njegovih procesa,"
+        " zadnji (gunicorn) u 23.12.2026. 08:11",
+        "Guest media ran out of memory: the kernel killed 11 of its processes in the last 24 hours,"
+        " the last (gunicorn) at 23 Dec 2026 08:11",
+    ),
+    (
         "battery",
         "BAT0",
         {"percent": 12},

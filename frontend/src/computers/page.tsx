@@ -48,7 +48,7 @@ import { useMenuPress } from '../press';
 import { Button, IconButton, Input, Status, TabLinks, TextArea, TextLink } from '../controls';
 import { useFilePicker } from '../upload';
 import { inventory, useProbe, useInventory, useRemoteInstaller, type Inventory } from './inventory';
-import { sideRow } from '../styles';
+import { sideRow, TOUCH } from '../styles';
 import { CopyButton } from '../vault/parts';
 import {
   useRemoved as useWatchesRemoved,
@@ -180,7 +180,7 @@ function SideLink({ to, children }: { to: string; children: ReactNode }) {
       <NavLink
         to={to}
         className={({ isActive }) =>
-          `${heading} -my-1 flex flex-1 items-center gap-2 rounded py-1 hover:bg-hover ${isActive ? 'text-accent' : 'text-muted'}`
+          `${heading} ${TOUCH} flex flex-1 items-center gap-2 rounded hover:bg-hover ${isActive ? 'text-accent' : 'text-muted'}`
         }
       >
         {children}

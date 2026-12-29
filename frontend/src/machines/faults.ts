@@ -8,6 +8,7 @@ import type { Ignoring } from './slots';
 export function placeOf({ kind, subject }: { kind?: AlertKind; subject?: string }): string {
   switch (kind) {
     case 'guest':
+    case 'guest-memory':
       return subject ? `guests/${encodeURIComponent(subject)}` : 'guests';
     case 'guest-updates':
       return subject ? `guests/${encodeURIComponent(subject)}?tab=details` : 'guests';

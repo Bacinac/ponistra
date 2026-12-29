@@ -13,7 +13,7 @@
     "drive.stopAction"
   ],
   "describes": {
-    "frontend/src/drive.tsx#DriveSettings": "8b27e8dde13c",
+    "frontend/src/drive.tsx#DriveSettings": "cfcff1c516b7",
     "frontend/src/drive.tsx#DriveActions": "a59e8bb76d50",
     "backend/apps/drive/views.py#drives": "c9bc510544c7",
     "backend/apps/drive/views.py#drive": "2a5deda65ad7",

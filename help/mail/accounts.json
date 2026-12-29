@@ -15,7 +15,7 @@
   ],
   "describes": {
     "frontend/src/mailAccounts.tsx#AccountDialog": "9a564e7624b4",
-    "frontend/src/mailAccounts.tsx#Providers": "623a7b131cdf",
+    "frontend/src/mailAccounts.tsx#Providers": "428b52b8d318",
     "frontend/src/mailAccounts.tsx#ServerFields": "6947272e8d1d",
     "frontend/src/mailAccounts.tsx#SignInAgain": "fcf2124e9c4f",
     "frontend/src/mailAccounts.tsx#OAuthAccountDialog": "0127e1f0b768",

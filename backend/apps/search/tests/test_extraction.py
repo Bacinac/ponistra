@@ -69,11 +69,27 @@ def test_a_file_the_converter_refuses_is_recorded(api, monkeypatch, code, name):
     assert not extraction.extract_next()
 
 
-def test_a_converter_in_trouble_leaves_the_file_waiting(api, monkeypatch):
+def test_a_converter_that_does_not_answer_leaves_the_file_waiting(api, monkeypatch):
     upload_file(api, "Velika", RTF)
-    answering(monkeypatch, 500)
+
+    def silent(request, timeout):
+        raise urllib.error.URLError(ConnectionRefusedError())
+
+    monkeypatch.setattr(convert.urllib.request, "urlopen", silent)
     assert not extraction.extract_next()
     assert not BlobText.objects.exists() and extraction.waiting().count() == 1
+
+
+def test_a_file_the_converter_fails_on_is_recorded_and_the_files_after_it_are_read(
+    api, monkeypatch
+):
+    upload_file(api, "Velika", RTF)
+    upload_file(api, "Uvjeti", word_file(p("Jamstveni rok")))
+    answering(monkeypatch, 500)
+    extract_all()
+    assert BlobText.objects.get(failed__contains="HTTPError 500").page_count == 0
+    assert titles(search(api, "jamstveni")) == ["Uvjeti"]
+    assert not extraction.waiting().exists()
 
 
 def test_a_full_disk_marks_no_file_failed(api, monkeypatch):

@@ -679,13 +679,8 @@ function attributes<T extends { node?: unknown }>(props: T): Omit<T, 'node'> {
 }
 
 const MARKDOWN: Components = {
-  a: (props) => (
-    <a
-      {...attributes(props)}
-      target="_blank"
-      rel="noopener noreferrer"
-      className="text-link underline"
-    />
+  a: ({ href = '', ...props }) => (
+    <TextLink inText href={href} {...attributes(props)} target="_blank" rel="noopener noreferrer" />
   ),
   // An image of a text file is fetched from wherever it names, which nothing here may do.
   img: ({ src, alt }) =>

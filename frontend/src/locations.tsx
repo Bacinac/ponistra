@@ -1,7 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Pencil, Share2, Trash2 } from 'lucide-react';
 import { useState, type FormEvent, type ReactNode } from 'react';
-import { Link } from 'react-router';
 import { AddGrant } from './access';
 import { ApiError, deleteJson, getJson, patchJson, postJson } from './api';
 import { GUESTS } from './filesGuests';
@@ -23,7 +22,7 @@ import { granteeName } from './people';
 import { Badge } from './grantee';
 import { errorMessage, type Grantee, type Role } from './tree';
 import { PublicKey } from './vault/parts';
-import { Button, type FieldType, Input, Select } from './controls';
+import { Button, Input, Select, TextLink, type FieldType } from './controls';
 
 interface Grant {
   id: number;
@@ -286,9 +285,9 @@ function LocationForm({
         <p role="alert" className="text-sm text-danger">
           {errorMessage(save.error, t)}
           {elsewhere && (
-            <Link to={elsewhere} onClick={onClose} className="ml-2 underline">
+            <TextLink inText to={elsewhere} onClick={onClose} className="ml-2">
               {t('locations.openMachine')}
-            </Link>
+            </TextLink>
           )}
         </p>
       )}

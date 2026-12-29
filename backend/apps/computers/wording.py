@@ -62,6 +62,10 @@ WORDS = {
             "Snimke gosta {subject} drže {snapshots} od {size} njegova korijena ({percent} %):"
             " obrišite starije snimke"
         ),
+        "guest-memory": (
+            "Gost {subject} ostao je bez memorije: jezgra je u zadnja 24 sata ubila"
+            " {kills} njegovih procesa, zadnji{process} u {last}"
+        ),
         "battery": "Baterija {subject} na {percent} %, prazni se",
         "update": "Ponovno pokretanje primjenjuje {version}",
         "units": "Neuspjele usluge: {units}",
@@ -190,6 +194,10 @@ WORDS = {
         "guest-snapshots": (
             "Snapshots of guest {subject} hold {snapshots} of its root's {size} ({percent} %):"
             " delete older snapshots"
+        ),
+        "guest-memory": (
+            "Guest {subject} ran out of memory: the kernel killed {kills} of its processes"
+            " in the last 24 hours, the last{process} at {last}"
         ),
         "battery": "Battery {subject} at {percent} %, discharging",
         "update": "A restart applies {version}",
@@ -403,6 +411,17 @@ def _snapshots(w: _Words, subject: str, d: dict) -> str:
     )
 
 
+def _memory(w: _Words, subject: str, d: dict) -> str:
+    process = f" ({d['process']})" if d.get("process") else ""
+    return w.say(
+        "guest-memory",
+        subject=subject,
+        kills=d["kills"],
+        process=process,
+        last=w.time(d["last"]),
+    )
+
+
 def _restart(w: _Words, subject: str, d: dict) -> str:
     how = d["how"]
     watchdog = f" ({d['watchdog']})" if d.get("watchdog") else ""
@@ -571,6 +590,7 @@ KINDS: dict[str, Callable[[_Words, str, dict], str]] = {
     "guest": _guest,
     "guest-updates": _updates,
     "guest-snapshots": _snapshots,
+    "guest-memory": _memory,
     "battery": lambda w, subject, d: w.say("battery", subject=subject, percent=d["percent"]),
     "update": lambda w, subject, d: w.say("update", version=d["version"]),
     "units": lambda w, subject, d: w.say("units", units=", ".join(d["units"])),
@@ -700,6 +720,10 @@ BRIEFS: dict[str, Callable[[_Brief, str, dict], Brief]] = {
     "guest-snapshots": lambda w, subject, d: (
         [subject],
         [w.space(d["snapshots"]), w.percent(int(d["percent"]))],
+    ),
+    "guest-memory": lambda w, subject, d: (
+        _figures(subject, d.get("process")),
+        [w.times(d["kills"]), w.clock(d["last"])],
     ),
     "battery": lambda w, subject, d: ([subject], [w.percent(d["percent"])]),
     "update": lambda w, subject, d: ([d["version"]], []),

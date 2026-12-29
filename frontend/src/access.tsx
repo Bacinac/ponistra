@@ -1,7 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { CheckIcon, Copy, Download, History, Link2, Share2, UserPlus, X } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
-import { Link } from 'react-router';
 import { deleteJson, getJson, patchJson, postJson } from './api';
 import { useSession } from './auth';
 import { Close, Labelled, Modal } from './dialogs';
@@ -21,7 +20,7 @@ import {
   type TreeNode,
 } from './tree';
 import { PlaceLink } from './treeParts';
-import { Button, Check, IconButton, Input, Select } from './controls';
+import { Button, Check, IconButton, Input, Select, TextLink } from './controls';
 
 const ROLES: Role[] = ['read', 'edit', 'own'];
 
@@ -469,9 +468,9 @@ export function AccessPanel({ node, onClose }: { node: TreeNode; onClose: () => 
     return (
       <>
         {t('access.from')}{' '}
-        <Link to={nodeHref({ id, title: title ?? '', kind: 'folder' })} className="underline">
+        <TextLink inText to={nodeHref({ id, title: title ?? '', kind: 'folder' })}>
           {title}
-        </Link>
+        </TextLink>
       </>
     );
   };

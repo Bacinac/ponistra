@@ -6,7 +6,7 @@ POST /archive?name=<its name> with an archive as the body answers with its entri
 /archive/<n>?name=… with entry n's bytes, its name in Entry-Name, POST /archive/all?name=… with
 every file among its first ten thousand entries as an uncompressed pax tar; a password comes in
 Archive-Password, URL-encoded, and is never kept. 409 asks for one, 413 refuses what unpacks past
-the limit, 422 an archive that cannot be read."""
+the limit, 422 an archive that cannot be read. A fault of the server's own on a file answers 500."""
 
 import json
 import os
@@ -15,6 +15,7 @@ import signal
 import subprocess
 import tempfile
 import threading
+import traceback
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -80,6 +81,23 @@ class Handler(BaseHTTPRequestHandler):
         self._reply(HTTPStatus.OK if self.path == "/health" else HTTPStatus.NOT_FOUND)
 
     def do_POST(self):
+        self.answered = False
+        try:
+            self._posted()
+        except Exception:
+            traceback.print_exc()
+            if self.answered:
+                self.close_connection = True
+            else:
+                # Left unanswered, the backend takes it for a converter that is down and comes
+                # back with the same file, and every file behind it waits.
+                self._reply(HTTPStatus.INTERNAL_SERVER_ERROR)
+
+    def send_response(self, code, message=None):
+        self.answered = True
+        super().send_response(code, message)
+
+    def _posted(self):
         place = urlsplit(self.path)
         if place.path == "/archive" or place.path.startswith("/archive/"):
             return self._archive(place)

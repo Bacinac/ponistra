@@ -1,4 +1,5 @@
 import re
+import urllib.error
 from logging import getLogger
 
 from django.conf import settings
@@ -147,9 +148,14 @@ def extract_next() -> bool:
         try:
             with transaction.atomic():
                 _keep(blob)
-        except convert.Unavailable:
-            log.warning("search: the converter did not answer for %s", blob.sha256)
-            return False
+        except convert.Unavailable as error:
+            # What the converter answered with is its fault on this file; only its silence is
+            # worth another try, or every file behind this one would wait for good.
+            if not isinstance(error.__cause__, urllib.error.HTTPError):
+                log.warning("search: the converter did not answer for %s", blob.sha256)
+                return False
+            log.warning("search: the converter failed on %s: %r", blob.sha256, error.__cause__)
+            _failed(blob, error.__cause__)
         except (reading.Unreadable, reading.TooLarge, text.NotText, archives.Locked) as error:
             log.warning("search: no text from %s: %r", blob.sha256, error)
             _failed(blob, error)

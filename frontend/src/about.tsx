@@ -1,9 +1,8 @@
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
-import { Link } from 'react-router';
 import { getJson, type Revision } from './api';
 import { Brand } from './Brand';
-import { LinkButton } from './controls';
+import { LinkButton, TextLink } from './controls';
 import { Close, Modal } from './dialogs';
 import { useI18n } from './i18n';
 import type { MessageKey } from './i18n/hr';
@@ -72,22 +71,22 @@ export function AboutDialog({ onClose }: { onClose: () => void }) {
         <p>Copyright © 2026 {AUTHOR}</p>
         <p>
           {t('about.contact')}:{' '}
-          <Link
+          <TextLink
+            inText
             to={`/mail?${new URLSearchParams({ to: CONTACT, name: AUTHOR })}`}
             onClick={onClose}
-            className="underline"
           >
             {CONTACT}
-          </Link>
+          </TextLink>
         </p>
         <p>{t('about.licence')}</p>
         <p className="flex gap-4">
-          <a href={LICENCE} target="_blank" rel="noreferrer" className="underline">
+          <TextLink inText href={LICENCE} target="_blank" rel="noreferrer">
             {t('about.licenceLink')}
-          </a>
-          <a href={SOURCE} target="_blank" rel="noreferrer" className="underline">
+          </TextLink>
+          <TextLink inText href={SOURCE} target="_blank" rel="noreferrer">
             {t('about.source')}
-          </a>
+          </TextLink>
         </p>
       </div>
       <div className="flex justify-end">

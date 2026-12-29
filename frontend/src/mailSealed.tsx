@@ -8,8 +8,7 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import type { ReactNode } from 'react';
-import { Link } from 'react-router';
-import { LinkButton } from './controls';
+import { LinkButton, TextLink } from './controls';
 import { formatSize } from './explorer';
 import { useI18n } from './i18n';
 import type { MessageKey } from './i18n/hr';
@@ -94,9 +93,9 @@ export function VaultLocked({ text = 'mail.sealed.locked' }: { text?: MessageKey
     return (
       <p>
         {t('mail.sealed.noVault')}{' '}
-        <Link to="/vault" className="text-accent underline">
+        <TextLink inText to="/vault">
           {t('vault.title')}
-        </Link>
+        </TextLink>
       </p>
     );
   }
@@ -135,9 +134,9 @@ export function SealedBody({
       body = (
         <p>
           {t('mail.sealed.noKeys')}{' '}
-          <Link to="/vault" className="text-accent underline">
+          <TextLink inText to="/vault">
             {t('vault.title')}
-          </Link>
+          </TextLink>
         </p>
       );
     else if (!shown) body = null;

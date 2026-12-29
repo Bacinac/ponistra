@@ -8,7 +8,7 @@ from apps.blobs.tests.uploads import uploaded
 from apps.documents.models import BoardEntry
 from apps.documents.tests.test_views import create
 from apps.workspace import audits, kept
-from apps.workspace.models import Account, Audit, Command, Limits, Spend, Transcript
+from apps.workspace.models import Account, Audit, Command, Kept, Limits, Spend, Transcript
 
 pytestmark = pytest.mark.django_db
 
@@ -243,6 +243,19 @@ def test_an_audit_ends_once_its_chat_is_idle_and_a_cut_one_waits_before_the_next
     # Cut short, the next audit waits.
     audits.considered()
     assert Audit.objects.count() == 1
+
+
+def test_an_audit_goes_on_while_the_workspace_is_away(ready, now):
+    started(ready, now)
+    listed("ponistra", "dida", chats={"ponistra": [{"id": SESSION, "state": "working"}]})
+    stale = now - audits.LISTED_WITHIN - timedelta(minutes=1)
+    Kept.objects.filter(key=kept.PROJECTS).update(at=stale)
+    audits.considered()
+    assert Audit.objects.get().ended is None
+    # Listed again without its chat, it has ended.
+    listed("ponistra", "dida")
+    audits.considered()
+    assert Audit.objects.get().end == Audit.End.FINISHED
 
 
 def test_an_audit_whose_chat_did_not_start_ends_failed(ready, now):

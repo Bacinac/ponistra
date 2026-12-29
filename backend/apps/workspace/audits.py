@@ -204,7 +204,10 @@ def _watched(audit: Audit, now: datetime) -> None:
     elif reading and reading.week.percent >= audit.stop:
         _close(audit, Audit.End.LIMIT)
     elif command.session and now - audit.began > SETTLING:
-        chat = _chat(_listed(now), command.session)
+        # A workspace that is away says nothing of its chats: the audit may still be at work.
+        if (listed := _listed(now)) is None:
+            return
+        chat = _chat(listed, command.session)
         if chat is None or chat.get("state") not in kept.AT_WORK:
             _close(audit, Audit.End.CUT if chat and chat.get("cut") else Audit.End.FINISHED)
 

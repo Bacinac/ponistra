@@ -164,6 +164,15 @@ forget() {
 	docker image prune -f >/dev/null
 }
 
+# What the containers of release $1 wrote, which Docker drops with the containers an update
+# replaces: kept in logs/, the last ten updates of it.
+logged() {
+	mkdir -p logs
+	docker compose logs --no-color --timestamps 2>&1 | gzip > "logs/$1-$(date -u +%Y%m%dT%H%M%SZ).log.gz"
+	# shellcheck disable=SC2012
+	ls -1t logs/*.log.gz | tail -n +11 | while IFS= read -r file; do rm -f "$file"; done
+}
+
 # One command changes the installation at a time, the keeper's among them: waits for the other,
 # $1 seconds at most where given. The lock and its note pass on to the commands this one becomes or
 # runs.
@@ -453,6 +462,7 @@ update() {
 	}
 	# Postgres and the address service start anew, or the cluster is upgraded: no loss to take over for.
 	held 3600
+	logged "$old"
 	was=$(docker compose config --images postgres)
 	next=$(PONISTRA_VERSION=$version docker compose -f compose.next.yaml config --images postgres)
 	from=$(major "$was")
@@ -971,6 +981,7 @@ standby_update() {
 		exec sh ponistra.next update
 	fi
 	trap 'rm -f ponistra.next' EXIT
+	logged "$(setting PONISTRA_VERSION)"
 	was=$(docker compose config --images postgres)
 	unpack "$upstream"
 	settle "$upstream"

@@ -90,9 +90,15 @@ def noted(message: Message, people: dict[tuple[str, bool], str], mine: dict[str,
             sent_from if written else None,
             None if written else message.account_id,
         )
-        for (address, written), name in people.items()
+        for (address, written), name in sorted(people.items())
     ]
+    accounts = sorted({row[6] or row[7] for row in rows} - {None})
     with connection.cursor() as cursor:
+        # The accounts' rows before the people's, the order removing an account takes them in:
+        # left to the foreign key's check, this takes them after and the two wait for each other.
+        cursor.execute(
+            "SELECT 1 FROM mail_account WHERE id = ANY(%s) ORDER BY id FOR KEY SHARE", [accounts]
+        )
         cursor.execute(
             NOTED.format(rows=", ".join(["(%s, %s, %s, %s, %s, %s, %s, %s)"] * len(rows))),
             [value for row in rows for value in row],

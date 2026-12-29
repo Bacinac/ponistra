@@ -4,7 +4,8 @@ import { Link, Navigate } from 'react-router';
 import { useDropTarget } from './drag';
 import { useI18n } from './i18n';
 import { Menu } from './menu';
-import { Crumb, Crumbs } from './controls';
+import { Crumb, Crumbs, TextLink } from './controls';
+import { TOUCH } from './styles';
 import {
   COMPANY,
   KIND_ICONS,
@@ -174,9 +175,9 @@ export function Failure({ error }: { error: Error }) {
   return (
     <div className="flex w-full max-w-4xl flex-col items-start gap-2">
       <p className="text-danger">{errorMessage(error, t)}</p>
-      <Link to="/documents" className="text-sm underline">
+      <TextLink to="/documents" className={`${TOUCH} inline-flex items-center text-sm`}>
         {t('tree.backToRoot')}
-      </Link>
+      </TextLink>
     </div>
   );
 }

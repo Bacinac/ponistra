@@ -1,6 +1,5 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useState, type FormEvent } from 'react';
-import { Link } from 'react-router';
 import { ApiError, patchJson, postJson, putJson } from './api';
 import { useSession } from './auth';
 import { MailEditor } from './MailEditor';
@@ -216,9 +215,9 @@ function Providers({ known, returned }: { known: Known; returned?: string }) {
       {missing && (
         <p className="text-xs text-muted">
           {t('mail.oauthSetup')}{' '}
-          <Link to="/providers" className="text-link underline">
+          <TextLink inText to="/providers">
             {t('providers.title')}
-          </Link>
+          </TextLink>
         </p>
       )}
       {ready.length > 0 && <p className="text-center text-xs text-muted">{t('mail.oauthOr')}</p>}

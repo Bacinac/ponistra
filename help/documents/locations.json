@@ -6,7 +6,7 @@
     "locations.removeBody"
   ],
   "describes": {
-    "frontend/src/locations.tsx#LocationForm": "86a0ce813709",
+    "frontend/src/locations.tsx#LocationForm": "1433b159498d",
     "frontend/src/locations.tsx#SharingDialog": "005f4e1ff520",
     "frontend/src/vault/parts.tsx#PublicKey": "0b7d3ca796d2",
     "backend/apps/locations/views.py#locations": "d93c3fa77118",

@@ -1,7 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { LifeBuoy, ShieldCheck, UserCheck } from 'lucide-react';
 import { useState } from 'react';
-import { Link } from 'react-router';
 import { deleteJson, getJson, postJson, putJson } from '../api';
 import type { User } from '../auth';
 import { Close, ConfirmDialog, Modal } from '../dialogs';
@@ -23,7 +22,7 @@ import {
 } from './crypto';
 import { CodeShown } from './parts';
 import { useVault, useVaultData, type Unlocked } from './state';
-import { Button, Status } from '../controls';
+import { Button, Status, TextLink } from '../controls';
 
 interface Waiting extends User {
   public_key: string;
@@ -59,9 +58,9 @@ function Unlock() {
   return (
     <p className="text-sm text-muted">
       {t('recovery.unlockFirst')}{' '}
-      <Link to="/vault" className="text-accent underline underline-offset-2">
+      <TextLink inText to="/vault">
         {t('vault.title')}
-      </Link>
+      </TextLink>
     </p>
   );
 }
@@ -128,9 +127,9 @@ export function RecoverySection() {
           {!vault.data && vault.isSuccess && (
             <p className="text-sm text-muted">
               {t('recovery.needVault')}{' '}
-              <Link to="/vault" className="text-accent underline underline-offset-2">
+              <TextLink inText to="/vault">
                 {t('vault.title')}
-              </Link>
+              </TextLink>
             </p>
           )}
         </div>

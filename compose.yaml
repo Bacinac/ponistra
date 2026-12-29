@@ -518,6 +518,12 @@ services:
       - max_slot_wal_keep_size=16GB
       - -c
       - wal_log_hints=on
+      # A quarter of `mem_limit` holds the pages read most, and the planner counts on the rest of
+      # it as the system's cache: the 128 MB a new cluster starts with reads a search from disk.
+      - -c
+      - shared_buffers=512MB
+      - -c
+      - effective_cache_size=1GB
     configs:
       - source: hba
         target: /etc/postgresql/pg_hba.conf

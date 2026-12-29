@@ -10,7 +10,7 @@ import { ActionsMenu, MenuItem, MenuSeparator } from './menu';
 import { errorMessage } from './tree';
 import type { Account, Usage } from './workspaceLimits';
 import { refusedText, roleLabel } from './workspaceEnginesData';
-import { Button, Check, Input, Select } from './controls';
+import { Button, Check, Input, Select, TextLink } from './controls';
 
 /** An engine a chat may run on, as the workspace last found it (SA4). */
 export interface Engine {
@@ -143,9 +143,9 @@ function SignIn({
         {engine.vendor}
       </h3>
       {url && (
-        <a href={url} target="_blank" rel="noreferrer" className="self-start text-link underline">
+        <TextLink inText href={url} target="_blank" rel="noreferrer" className="self-start">
           {t('workspace.engines.open')}
-        </a>
+        </TextLink>
       )}
       <form
         className={inline}
@@ -307,9 +307,9 @@ function AddingAccount({
   return (
     <div className="flex flex-col gap-2 text-sm">
       {url && (
-        <a href={url} target="_blank" rel="noreferrer" className="self-start text-link underline">
+        <TextLink inText href={url} target="_blank" rel="noreferrer" className="self-start">
           {t('workspace.engines.open')}
-        </a>
+        </TextLink>
       )}
       <form
         className={inline}

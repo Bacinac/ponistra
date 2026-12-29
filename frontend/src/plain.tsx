@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { TextLink } from './controls';
 
 const LINK = /\bhttps?:\/\/[^\s<>"']*[^\s<>"'.,;:!?)\]]/g;
 
@@ -9,15 +10,9 @@ export function PlainBody({ text }: { text: string }) {
   for (const found of text.matchAll(LINK)) {
     pieces.push(text.slice(at, found.index));
     pieces.push(
-      <a
-        key={found.index}
-        href={found[0]}
-        target="_blank"
-        rel="noopener noreferrer"
-        className="text-link underline"
-      >
+      <TextLink inText key={found.index} href={found[0]} target="_blank" rel="noopener noreferrer">
         {found[0]}
-      </a>,
+      </TextLink>,
     );
     at = found.index + found[0].length;
   }

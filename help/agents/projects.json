@@ -110,6 +110,6 @@
     "backend/apps/workspace/views.py#files_put": "277d304c472f",
     "backend/apps/workspace/views.py#files_zip": "d0c0f1347267",
     "frontend/src/workspaceFiles.tsx#workspaceSource": "0679c7dac9ae",
-    "backend/apps/workspace/audits.py": "e736a657e2f4"
+    "backend/apps/workspace/audits.py": "582989c4de14"
   }
 }

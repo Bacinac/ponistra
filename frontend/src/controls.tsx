@@ -155,12 +155,18 @@ export function IconLink({
 }
 
 /** A link in running text or naming a thing in a row: to a route of the app with `to`, elsewhere
- * with `href`. */
+ * with `href`. Among the words of a sentence `inText` keeps it underlined, so that more than its
+ * colour tells it from them. */
 export function TextLink({
+  inText,
   className,
   ...rest
-}: LinkProps | (AnchorHTMLAttributes<HTMLAnchorElement> & { href: string })) {
-  const shown = { className: join('text-link hover:underline', className) };
+}: (LinkProps | (AnchorHTMLAttributes<HTMLAnchorElement> & { href: string })) & {
+  inText?: boolean;
+}) {
+  const shown = {
+    className: join('text-link', inText ? 'underline' : 'hover:underline', className),
+  };
   return 'to' in rest ? <Link {...shown} {...rest} /> : <a {...shown} {...rest} />;
 }
 

@@ -58,6 +58,11 @@ const RULES: Rule[] = [
     kit: true,
   },
   {
+    why: 'a link underlined by hand: take TextLink from controls.tsx',
+    pattern: /<(Link|NavLink|a)\b[^>]*className="[^"]*(?<![:\w-])underline\b/g,
+    kit: true,
+  },
+  {
     why: 'a spinner of its own: take Status with state="busy" or Button with busy from controls.tsx',
     pattern: /\banimate-spin\b/g,
     kit: true,

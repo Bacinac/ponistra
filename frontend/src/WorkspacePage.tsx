@@ -117,9 +117,10 @@ import {
   Segmented,
   Select,
   Status,
-  type State as Standing,
   TextArea,
+  TextLink,
   Tile,
+  type State as Standing,
   Wide,
 } from './controls';
 
@@ -2544,8 +2545,8 @@ function CodeBlock({ node, ...props }: ComponentProps<'pre'> & { node?: unknown 
 }
 
 const MARKDOWN: Components = {
-  a: ({ node, ...props }) => (
-    <a {...props} target="_blank" rel="noreferrer" className="text-link underline" />
+  a: ({ node, href = '', ...props }) => (
+    <TextLink inText href={href} {...props} target="_blank" rel="noreferrer" />
   ),
   p: ({ node, ...props }) => <p {...props} className="my-1 first:mt-0 last:mb-0" />,
   ul: ({ node, ...props }) => <ul {...props} className="my-1 list-disc pl-5" />,

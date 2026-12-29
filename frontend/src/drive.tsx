@@ -1,13 +1,12 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { RefreshCw, RotateCw } from 'lucide-react';
 import { useState } from 'react';
-import { Link } from 'react-router';
 import { deleteJson, getJson, patchJson, postJson } from './api';
 import { ConfirmDialog } from './dialogs';
 import { formatSpace } from './explorer';
 import { useI18n } from './i18n';
 import { codeText, errorMessage } from './tree';
-import { Button, IconButton } from './controls';
+import { Button, IconButton, TextLink } from './controls';
 
 type Why = 'shortcut' | 'google_only' | 'no_download' | 'too_large';
 type Kept = 'too_many_cells' | 'too_many_formulas' | 'too_large' | 'newer_file' | 'unreadable';
@@ -70,10 +69,10 @@ function SpaceLine({ space }: { space: Space }) {
   const kept = found.kept ?? [];
   return (
     <li className="flex flex-col gap-0.5">
-      <Link to={`/f/${space.folder}`} className="truncate text-sm underline">
+      <TextLink inText to={`/f/${space.folder}`} className="truncate text-sm">
         {space.title}
         {space.shared && <span className="text-muted"> · {t('drive.shared')}</span>}
-      </Link>
+      </TextLink>
       <p className="text-xs text-muted">
         {t('drive.files')}: {formatNumber(found.files ?? found.copying ?? 0)} · {t('drive.folders')}
         : {formatNumber(found.folders ?? 0)} · {formatSpace(found.bytes ?? 0, formatAmount)}
@@ -202,9 +201,9 @@ export function DriveSettings() {
     return (
       <p className="text-sm text-muted">
         {t('drive.none')}{' '}
-        <Link to="/settings/mail-accounts" className="underline">
+        <TextLink inText to="/settings/mail-accounts">
           {t('mail.accounts')}
-        </Link>
+        </TextLink>
       </p>
     );
   return (

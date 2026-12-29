@@ -460,6 +460,7 @@ type AlertKind = Literal[
     "guest",
     "guest-updates",
     "guest-snapshots",
+    "guest-memory",
     "backup",
     "backup-test",
     "backup-repository",

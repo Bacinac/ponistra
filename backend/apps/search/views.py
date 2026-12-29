@@ -178,43 +178,59 @@ MAIL = """
 WITH q AS (
     SELECT {query} AS query, search_fold(%s) AS folded
 ),
+-- The words stand in each branch themselves: read from `q`, the planner cannot tell how many
+-- rows they match and walks every owner's pages to reach one owner's attachments.
 hits AS (
-    SELECT message.id AS message, NULL::bigint AS attachment, NULL::integer AS page,
-        message.text AS text,
+    SELECT message.id AS message, NULL::bigint AS attachment, NULL::bigint AS leaf,
+        NULL::integer AS page, NULL::bigint AS translation,
         1 + GREATEST(
-            ts_rank_cd(message.words, q.query, 32),
-            word_similarity(q.folded, search_fold(message.subject))
+            ts_rank_cd(message.words, ({query}), 32),
+            word_similarity(search_fold(%s), search_fold(message.subject))
         ) AS rank
-    FROM mail_message message CROSS JOIN q
+    FROM mail_message message
     WHERE message.owner_id = ANY(%s){filters}
-        AND (message.words @@ q.query OR q.folded <%% search_fold(message.subject))
+        AND (message.words @@ ({query}) OR search_fold(%s) <%% search_fold(message.subject))
     UNION ALL
-    SELECT message.id, attachment.id,
-        CASE WHEN blob.media_type = '{pdf}' THEN page.number END, page.text,
-        1 + ts_rank_cd(page.words, q.query, 32)
+    SELECT message.id, attachment.id, page.id, page.number, NULL,
+        1 + ts_rank_cd(page.words, ({query}), 32)
     FROM mail_attachment attachment
     JOIN mail_message message ON message.id = attachment.message_id
-    JOIN blobs_blob blob ON blob.sha256 = attachment.blob_id
     JOIN search_blobpage page ON page.source_id = attachment.blob_id
-    CROSS JOIN q
-    WHERE message.owner_id = ANY(%s){filters} AND NOT attachment.inline AND page.words @@ q.query
+    WHERE message.owner_id = ANY(%s){filters} AND NOT attachment.inline AND page.words @@ ({query})
     UNION ALL
-    SELECT message.id, NULL, NULL, translation.text, 1 + ts_rank_cd(translation.words, q.query, 32)
+    SELECT message.id, NULL, NULL, NULL, translation.id,
+        1 + ts_rank_cd(translation.words, ({query}), 32)
     FROM mail_translation translation
     JOIN mail_message message ON message.id = translation.message_id
-    CROSS JOIN q
-    WHERE message.owner_id = ANY(%s){filters} AND translation.words @@ q.query
+    WHERE message.owner_id = ANY(%s){filters} AND translation.words @@ ({query})
 ),
-best AS (
+ranked AS (
     SELECT DISTINCT ON (message) *, count(*) OVER (PARTITION BY message) AS hits
     FROM hits ORDER BY message, rank DESC, page
+),
+-- Only the rows shown are read whole: a common word matches most of a mailbox, whose texts
+-- would otherwise all pass through the sort.
+shown AS (
+    SELECT ranked.*, message.date
+    FROM ranked JOIN mail_message message ON message.id = ranked.message
+    ORDER BY ranked.rank DESC, message.date DESC, message.id DESC
+    LIMIT %s
+),
+best AS (
+    SELECT shown.message, shown.attachment, shown.hits, shown.rank, shown.date,
+        CASE WHEN blob.media_type = '{pdf}' THEN shown.page END AS page,
+        coalesce(page.text, translation.text, message.text) AS text, message.subject
+    FROM shown
+    JOIN mail_message message ON message.id = shown.message
+    LEFT JOIN search_blobpage page ON page.id = shown.leaf
+    LEFT JOIN blobs_blob blob ON blob.sha256 = page.source_id
+    LEFT JOIN mail_translation translation ON translation.id = shown.translation
 )
 SELECT best.message, best.attachment, best.page, best.hits,
     {snippet},
-    ts_headline('{config}'::regconfig, message.subject, q.query, %s)
-FROM best JOIN mail_message message ON message.id = best.message CROSS JOIN q
-ORDER BY best.rank DESC, message.date DESC, message.id DESC
-LIMIT %s
+    ts_headline('{config}'::regconfig, best.subject, q.query, %s)
+FROM best CROSS JOIN q
+ORDER BY best.rank DESC, best.date DESC, best.message DESC
 """
 
 MAIL_LISTED = """
@@ -408,15 +424,16 @@ def found_mail(user, wanted: Asked, limit: int) -> list[dict]:
                 [
                     *query_params,
                     fuzzy,
+                    *query_params,
+                    fuzzy,
                     owners,
                     *params,
-                    owners,
-                    *params,
-                    owners,
-                    *params,
+                    *query_params,
+                    fuzzy,
+                    *(2 * [*query_params, owners, *params, *query_params]),
+                    limit,
                     HEADLINE,
                     WHOLE,
-                    limit,
                 ],
             )
         rows = cursor.fetchall()

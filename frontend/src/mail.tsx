@@ -2417,9 +2417,9 @@ function Attachments({ message }: { message: Opened }) {
       {keep.data?.unimported && (
         <p className="text-sm text-danger">
           {t('upload.unimported')}{' '}
-          <Link to={nodeHref(keep.data.node)} className="underline">
+          <TextLink inText to={nodeHref(keep.data.node)}>
             {keep.data.node.title}
-          </Link>{' '}
+          </TextLink>{' '}
           ({errorMessage(keep.data.unimported, t)})
         </p>
       )}

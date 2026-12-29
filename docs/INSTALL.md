@@ -399,6 +399,8 @@ other.
 An update takes a snapshot first, stops the old release and starts the new one.
 If the new one does not start, the old release comes back with the database as
 the snapshot left it, and the new one's log stays in `update-<version>.log`.
+What the old release's containers wrote goes with them, so an update first
+keeps it in `logs/<version>-<time>.log.gz`, the last ten updates of it.
 Each release updates to itself, so a jump over many releases is one command.
 Going back to an older release is a restore, not an update.
 
