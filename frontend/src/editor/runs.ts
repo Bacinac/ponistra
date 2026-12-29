@@ -135,10 +135,13 @@ export function runningIn(awareness: Awareness): Running[] {
   return found;
 }
 
+/** Whether the installation's AI is on. */
+export const AI = {
+  queryKey: ['actions', 'ai'],
+  queryFn: async () => (await getJson<{ ai: boolean }>('/api/actions')).ai,
+  staleTime: Infinity,
+};
+
 export function useAi() {
-  return useQuery({
-    queryKey: ['actions', 'ai'],
-    queryFn: async () => (await getJson<{ ai: boolean }>('/api/actions')).ai,
-    staleTime: Infinity,
-  });
+  return useQuery(AI);
 }

@@ -8,10 +8,13 @@ const TRANSLATED = 'ponude vrsta:pošta od:Ana datum:2026-09-01..2026-09-30';
 
 /** The installation with AI on or off, and the user's answer for their searches as the server
  * keeps it: a sentence goes to the model only once they allowed it, for once or for good. */
-function searches(ai: boolean, translate: boolean | null = null) {
+function searches(ai: boolean, translate: boolean | null = null, known = Promise.resolve()) {
   const kept = { translate, posted: [] as (string | null)[] };
   serve({
-    'GET /api/actions': () => ({ actions: [], ai }),
+    'GET /api/actions': async () => {
+      await known;
+      return { actions: [], ai };
+    },
     'GET /api/search/ai': () => ({ translate: kept.translate }),
     'PUT /api/search/ai': async (request) => {
       kept.translate = (await request.json()).translate;
@@ -106,5 +109,17 @@ test('a sentence searched by its words is kept to its words, and allowed for goo
   await waitFor(() => expect(answer).toHaveProperty('value', 'words'));
   await user.selectOptions(answer, 'always');
   await waitFor(() => expect(kept.translate).toBe(true));
+  expect(kept.posted).toEqual([null]);
+});
+
+test('a sentence typed before the page knows AI is on still asks first, not searched by its words', async () => {
+  let known!: () => void;
+  const kept = searches(true, null, new Promise<void>((resolve) => (known = resolve)));
+  const { user, router } = open('/search');
+  const box = await screen.findByRole('searchbox', { name: 'Pretraži' });
+  await user.type(box, `${SENTENCE}{Enter}`);
+  known();
+  await screen.findByRole('dialog', { name: 'Slanje teksta modelu Claude' });
+  expect(router.state.location.search).toBe('');
   expect(kept.posted).toEqual([null]);
 });

@@ -5,7 +5,7 @@ import evening from './assets/backdrops/evening.jpg';
 import paper from './assets/backdrops/paper.jpg';
 import petrol from './assets/backdrops/petrol.jpg';
 import sage from './assets/backdrops/sage.jpg';
-import type { Shaped } from './shaped';
+import type { Shaper } from './shaped';
 
 export const BACKDROPS = { petrol, sage, paper, evening } as const;
 type Backdrop = keyof typeof BACKDROPS;
@@ -65,7 +65,7 @@ export class Shaping {
   private choices: CallChoices;
   private own: string | null;
   private dropped: Dropped | null = null;
-  private shaped = new WeakMap<LocalVideoTrack, Shaped>();
+  private shaped = new WeakMap<LocalVideoTrack, Shaper>();
   private queue = Promise.resolve();
   private readonly again = () => this.apply();
 
@@ -126,13 +126,13 @@ export class Shaping {
     // A camera turned off has ended its track; turned on again, it is shaped as it unmutes.
     if (track.mediaStreamTrack.readyState === 'ended') return;
     const { shapedOn } = await processed();
-    const { transformer, processor } = shapedOn(
+    const { shaper, processor } = await shapedOn(
       options,
+      { framing, light },
       () => this.strained(),
       (error) => this.told({ dropped: this.dropped, error }),
     );
-    transformer.shape({ framing, light });
-    this.shaped.set(track, transformer);
+    this.shaped.set(track, shaper);
     await track.setProcessor(processor);
   }
 

@@ -4,8 +4,8 @@
   "covers": [],
   "quiet": [],
   "describes": {
-    "frontend/src/camera.ts#Shaping": "e68a8962c5da",
-    "frontend/src/shaped.ts#Shaped": "d8686dca7cc8",
+    "frontend/src/camera.ts#Shaping": "d95ac5ede46e",
+    "frontend/src/shaper.ts#Shaped": "f88fea3a6859",
     "frontend/src/camera.ts#soundOf": "5cc63948f5b2",
     "frontend/src/camera.ts#resound": "806fe9f9d56a",
     "frontend/src/callLook.ts#useLook": "a7ce670c4890",

@@ -1,5 +1,5 @@
 diff --git a/node_modules/@livekit/track-processors/dist/index.mjs b/node_modules/@livekit/track-processors/dist/index.mjs
-index d5cbcff..eee1aa0 100644
+index d5cbcff8..a419acab 100644
 --- a/node_modules/@livekit/track-processors/dist/index.mjs
 +++ b/node_modules/@livekit/track-processors/dist/index.mjs
 @@ -541,19 +541,19 @@ var blurFragmentShader = glsl`#version 300 es
@@ -466,7 +466,28 @@ index d5cbcff..eee1aa0 100644
      }
      if (customBackgroundImage) {
        if (customBackgroundImage instanceof ImageBitmap) {
-@@ -1144,8 +1168,8 @@ var BackgroundProcessor = class extends VideoTransformer {
+@@ -1076,7 +1100,8 @@ var VideoTransformer = class {
+     outputCanvas,
+     inputElement: inputVideo
+   }) {
+-    if (!(inputVideo instanceof HTMLVideoElement)) {
++    // In a worker there is no element: the frames come by a stream alone.
++    if (inputVideo !== void 0 && !(inputVideo instanceof HTMLVideoElement)) {
+       throw TypeError("Video transformer needs a HTMLVideoElement as input");
+     }
+     this.transformer = new TransformStream({
+@@ -1134,7 +1159,9 @@ var BackgroundProcessor = class extends VideoTransformer {
+     var _a, _b, _c, _d, _e, _f, _g, _h;
+     await super.init({ outputCanvas, inputElement: inputVideo });
+     const fileSet = await vision.FilesetResolver.forVisionTasks(
+-      (_b = (_a = this.options.assetPaths) == null ? void 0 : _a.tasksVisionFileSet) != null ? _b : `https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@${dependencies["@mediapipe/tasks-vision"]}/wasm`
++      (_b = (_a = this.options.assetPaths) == null ? void 0 : _a.tasksVisionFileSet) != null ? _b : `https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@${dependencies["@mediapipe/tasks-vision"]}/wasm`,
++      // A module worker imports MediaPipe's loader, which only its module build sets up from.
++      typeof document === "undefined"
+     );
+     this.imageSegmenter = await vision.ImageSegmenter.createFromOptions(fileSet, {
+       baseOptions: {
+@@ -1144,11 +1171,11 @@ var BackgroundProcessor = class extends VideoTransformer {
        },
        canvas: this.canvas,
        runningMode: "VIDEO",
@@ -476,8 +497,32 @@ index d5cbcff..eee1aa0 100644
 +      outputConfidenceMasks: true
      }).catch((err) => {
        if (err instanceof Event) {
-         const src = err.target instanceof HTMLScriptElement ? err.target.src : "unknown URL";
-@@ -1238,7 +1262,7 @@ var BackgroundProcessor = class extends VideoTransformer {
+-        const src = err.target instanceof HTMLScriptElement ? err.target.src : "unknown URL";
++        const src = typeof HTMLScriptElement !== "undefined" && err.target instanceof HTMLScriptElement ? err.target.src : "unknown URL";
+         throw errorWithCause(`Failed to load the MediaPipe tasks-vision fileset from ${src}`, err);
+       }
+       throw err;
+@@ -1177,14 +1204,12 @@ var BackgroundProcessor = class extends VideoTransformer {
+   async loadAndSetBackground(path) {
+     var _a, _b;
+     if (!this.backgroundImageAndPath || ((_a = this.backgroundImageAndPath) == null ? void 0 : _a.path) !== path) {
+-      const img = new Image();
+-      await new Promise((resolve, reject) => {
+-        img.crossOrigin = "Anonymous";
+-        img.onload = () => resolve(img);
+-        img.onerror = (event) => reject(errorWithCause(`Failed to load background image from ${path}`, event));
+-        img.src = path;
++      // Fetched, not an Image: a worker has none.
++      const response = await fetch(path).catch((event) => {
++        throw errorWithCause(`Failed to load background image from ${path}`, event);
+       });
+-      const imageData = await createImageBitmap(img);
++      if (!response.ok) throw new Error(`Failed to load background image from ${path}`);
++      const imageData = await createImageBitmap(await response.blob());
+       this.backgroundImageAndPath = { imageData, path };
+     }
+     if (this.options.imagePath !== path) {
+@@ -1238,7 +1263,7 @@ var BackgroundProcessor = class extends VideoTransformer {
            (_a2 = this.imageSegmenter) == null ? void 0 : _a2.segmentForVideo(frame, segmentationStartTimeMs, (result) => {
              this.segmentationTimeMs = performance.now() - segmentationStartTimeMs;
              this.segmentationResults = result;
@@ -486,7 +531,7 @@ index d5cbcff..eee1aa0 100644
              result.close();
              resolve();
            });
-@@ -1291,11 +1315,12 @@ var BackgroundProcessor = class extends VideoTransformer {
+@@ -1291,11 +1316,12 @@ var BackgroundProcessor = class extends VideoTransformer {
        return;
      (_a = this.gl) == null ? void 0 : _a.renderFrame(frame);
    }

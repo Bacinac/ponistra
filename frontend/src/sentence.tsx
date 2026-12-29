@@ -4,7 +4,7 @@ import { ApiError, deleteJson, getJson, postJson, putJson } from './api';
 import { useI18n } from './i18n';
 import type { MessageKey } from './i18n/hr';
 import type { SearchKind } from './search';
-import { useAi } from './editor/runs';
+import { AI, useAi } from './editor/runs';
 import { SearchConsentDialog } from './searchConsent';
 
 const WORDS = 3;
@@ -61,12 +61,13 @@ export function searchHref(q: string): string {
 
 /** The user's answer for all of their searches: their sentences go to the model, they do
  * not, or it is still to be asked. */
+const CONSENT_QUERY = {
+  queryKey: CONSENT,
+  queryFn: async () => (await getJson<{ translate: boolean | null }>('/api/search/ai')).translate,
+};
+
 export function useSearchConsent(enabled: boolean) {
-  return useQuery({
-    queryKey: CONSENT,
-    queryFn: async () => (await getJson<{ translate: boolean | null }>('/api/search/ai')).translate,
-    enabled,
-  });
+  return useQuery({ ...CONSENT_QUERY, enabled });
 }
 
 export function useSearchConsentChange() {
@@ -84,7 +85,8 @@ export function useSearchConsentChange() {
 export function useTranslator(go: (to: string) => void) {
   const { t } = useI18n();
   const queryClient = useQueryClient();
-  const ai = useAi().data === true;
+  const known = useAi().data;
+  const ai = known === true;
   const consent = useSearchConsent(ai);
   const change = useSearchConsentChange();
   const [asking, setAsking] = useState<string | null>(null);
@@ -106,8 +108,19 @@ export function useTranslator(go: (to: string) => void) {
     translating.error instanceof ApiError && translating.error.code === 'consent_needed';
 
   function translate(text: string): boolean {
-    if (!ai || consent.data === false || !isSentence(text)) return false;
-    translating.mutate({ sentence: text.trim() });
+    if (known === false || consent.data === false || !isSentence(text)) return false;
+    const sentence = text.trim();
+    if (ai && consent.data !== undefined) translating.mutate({ sentence });
+    else
+      // A sentence typed before the page knew whether AI is on, or what the user answered,
+      // waits for both rather than being searched by its words without asking.
+      void (async () => {
+        const allowed =
+          (await queryClient.fetchQuery(AI)) &&
+          (await queryClient.fetchQuery(CONSENT_QUERY)) !== false;
+        if (allowed) translating.mutate({ sentence });
+        else go(searchHref(sentence));
+      })().catch(() => go(searchHref(sentence)));
     return true;
   }
 

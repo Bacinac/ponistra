@@ -16,7 +16,13 @@ const LANGUAGE_DATA = join(dirname(require.resolve('@codemirror/language-data'))
 const PDFJS_DATA = ['cmaps', 'standard_fonts', 'wasm', 'iccs', 'web/images'];
 // MediaPipe's package exports its files but not its package.json.
 const VISION = dirname(require.resolve('@mediapipe/tasks-vision'));
-const VISION_DATA = ['wasm/vision_wasm_internal.js', 'wasm/vision_wasm_internal.wasm'];
+// The page loads MediaPipe's classic build; a module worker its module build.
+const VISION_DATA = [
+  'wasm/vision_wasm_internal.js',
+  'wasm/vision_wasm_internal.wasm',
+  'wasm/vision_wasm_module_internal.js',
+  'wasm/vision_wasm_module_internal.wasm',
+];
 const VISION_BASE = 'assets/tasks-vision-';
 const VISION_MODULE = 'virtual:vision';
 const PACKAGED_TYPES: Record<string, string> = {
@@ -71,20 +77,22 @@ function pdfjsData(): Plugin[] {
   );
 }
 
-/** MediaPipe's wasm, whose folder `virtual:vision` names to the camera's processing. */
-function visionData(): Plugin[] {
+/** The folder of MediaPipe's wasm, named by `virtual:vision` on the page and in its workers. */
+function visionModule(): Plugin {
   const { version } = JSON.parse(readFileSync(join(VISION, 'package.json'), 'utf8'));
-  return [
-    ...packaged('tasks-vision', VISION, VISION_DATA),
-    {
-      name: 'tasks-vision-data:module',
-      resolveId: (id) => (id === VISION_MODULE ? `\0${VISION_MODULE}` : undefined),
-      load: (id) =>
-        id === `\0${VISION_MODULE}`
-          ? `export default ${JSON.stringify(`/${VISION_BASE}${version}/wasm`)};`
-          : undefined,
-    },
-  ];
+  return {
+    name: 'tasks-vision-data:module',
+    resolveId: (id) => (id === VISION_MODULE ? `\0${VISION_MODULE}` : undefined),
+    load: (id) =>
+      id === `\0${VISION_MODULE}`
+        ? `export default ${JSON.stringify(`/${VISION_BASE}${version}/wasm`)};`
+        : undefined,
+  };
+}
+
+/** MediaPipe's wasm, served for the camera's processing. */
+function visionData(): Plugin[] {
+  return [...packaged('tasks-vision', VISION, VISION_DATA), visionModule()];
 }
 
 /** The kinds of file the installed app opens from the computer, each a handler of its own. */
@@ -605,6 +613,7 @@ export default defineConfig(({ command, mode }) => ({
     oneLanguage(),
     ...(mode === 'demo' ? demo() : []),
   ],
+  worker: { format: 'es', plugins: () => [visionModule()] },
   build: {
     cssTarget: ['chrome123', 'edge123', 'firefox120', 'safari17.5', 'ios17.5'],
     // The maps stay in the image beside what it serves (frontend/Dockerfile), for
