@@ -429,7 +429,18 @@ export function SearchBox({
   const input = useRef<HTMLInputElement>(null);
   const list = useId();
   const [ownText, setOwnText] = useState('');
-  const [q, setQ] = filter ?? [ownText, setOwnText];
+  // What was typed before the page set its filter stays in the box, and goes on in the filter
+  // with the next change, instead of being lost mid-sentence.
+  const kept = filter && !filter[0] && ownText ? ownText : null;
+  const [q, setQ]: [string, (value: string) => void] = filter
+    ? [
+        kept ?? filter[0],
+        (value) => {
+          if (kept !== null) setOwnText('');
+          filter[1](value);
+        },
+      ]
+    : [ownText, setOwnText];
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(-1);
   const { pathname } = useLocation();
