@@ -1121,7 +1121,6 @@ test('the chat shows the effort it thinks at, and a click on it chooses another 
       name: 'Opus 5.5',
       resolved: 'claude-opus-5-5',
       efforts,
-      effort: 'high',
     },
     {
       engine: 'claude',
@@ -1131,7 +1130,7 @@ test('the chat shows the effort it thinks at, and a click on it chooses another 
       efforts: [],
     },
   ];
-  const lead = { ...ROUND.coordinator, model: 'claude-opus-5-5', effort: null };
+  const lead = { ...ROUND.coordinator, model: 'claude-opus-5-5', effort: 'high' };
   served({
     ...commanded(asked),
     'GET /api/workspace/projects': () => ({
@@ -1194,6 +1193,57 @@ test('a new chat starts on the model of any engine signed in, offered by engine'
   await waitFor(() =>
     expect(asked).toEqual([
       { kind: 'chat', folder: '/work/alpha', text: 'pregledaj', model: 'gpt-a', engine: 'codex' },
+    ]),
+  );
+});
+
+test('the default models of Engines open the form, a chat leaving them to the workspace and a round naming its coordinator', async () => {
+  const asked: Asked[] = [];
+  const efforts = [{ value: 'xhigh', name: 'Xhigh' }];
+  served({
+    ...commanded(asked),
+    'GET /api/workspace/projects': () => ({
+      ...PROJECTS,
+      models: [
+        { ...OFFERED[0], efforts: [] },
+        {
+          engine: 'codex',
+          value: 'gpt-a',
+          name: 'GPT A',
+          resolved: 'gpt-a',
+          standard: true,
+          efforts,
+        },
+      ],
+      engines: [CLAUDE, CODEX],
+      defaults: {
+        chat: { engine: 'codex', model: 'gpt-a', effort: 'xhigh' },
+        coordinator: { engine: 'codex', model: 'gpt-a', effort: 'xhigh' },
+      },
+    }),
+  });
+  const { user } = open('/workspace', OWNER);
+  const alpha = await screen.findByRole('region', { name: 'Alpha' });
+  await user.click(within(alpha).getByRole('button', { name: 'Novi chat' }));
+  let form = screen.getByRole('region', { name: 'Novi chat' });
+  within(form).getByRole('button', { name: 'Model: Codex · GPT A' });
+  await user.keyboard('pregledaj');
+  await user.click(within(form).getByRole('button', { name: 'Započni chat' }));
+  await waitFor(() => expect(asked).toHaveLength(1));
+  await user.click(within(alpha).getByRole('button', { name: 'Novi krug' }));
+  form = screen.getByRole('region', { name: 'Novi krug' });
+  await user.click(within(form).getByRole('button', { name: 'Otvori koordinatora' }));
+  await waitFor(() =>
+    expect(asked).toEqual([
+      { kind: 'chat', folder: '/work/alpha', text: 'pregledaj' },
+      {
+        kind: 'chat',
+        folder: '/work/alpha',
+        text: 'nastavi',
+        engine: 'codex',
+        model: 'gpt-a',
+        effort: 'xhigh',
+      },
     ]),
   );
 });
@@ -2604,7 +2654,7 @@ test('a new round starts its coordinator on the model chosen in the form', async
   await user.click(within(form).getByRole('button', { name: 'Otvori koordinatora' }));
   await waitFor(() =>
     expect(asked).toEqual([
-      { kind: 'chat', folder: '/work/alpha', text: 'nastavi', model: 'fable' },
+      { kind: 'chat', folder: '/work/alpha', text: 'nastavi', engine: 'claude', model: 'fable' },
     ]),
   );
 });

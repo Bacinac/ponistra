@@ -646,47 +646,29 @@ def test_the_owner_hides_an_engines_limits_and_shows_them_again(owner, workspace
 
 
 def test_the_owner_chooses_the_default_models_the_workspace_keeps(owner, workspace):
-    workspace.answer = (200, {"chat": "opus", "coordinator": None})
-    chosen = owner.post("/api/workspace/defaults", {"chat": "opus", "coordinator": None}, JSON)
-    assert (chosen.status_code, chosen.json()) == (200, {"chat": "opus", "coordinator": None})
+    chat = {"engine": "codex", "model": "gpt-6.3-astra", "effort": "xhigh"}
+    workspace.answer = (200, {"chat": chat, "coordinator": None})
+    chosen = owner.post("/api/workspace/defaults", {"chat": chat, "coordinator": None}, JSON)
+    assert (chosen.status_code, chosen.json()) == (200, {"chat": chat, "coordinator": None})
     [asked] = workspace.asked
     assert (asked.method, asked.url.path) == ("POST", "/ponistra/defaults")
-    assert json.loads(asked.content) == {"chat": "opus", "coordinator": None}
-
-
-def test_the_owner_chooses_each_models_default_effort(owner, workspace):
-    efforts = {"codex/gpt-6.3-astra": "xhigh", "claude/opus": None}
-    workspace.answer = (
-        200,
-        {"chat": None, "coordinator": None, "efforts": {"codex/gpt-6.3-astra": "xhigh"}},
-    )
-    chosen = owner.post("/api/workspace/defaults", {"efforts": efforts}, JSON)
-    assert chosen.status_code == 200
-    [asked] = workspace.asked
-    assert json.loads(asked.content) == {"efforts": efforts}
+    assert json.loads(asked.content) == {"chat": chat, "coordinator": None}
 
 
 @pytest.mark.parametrize(
-    "efforts",
+    ("given", "error"),
     [
-        {},
-        [],
-        {"codex": "high"},
-        {"codex/gpt": "Very high"},
-        {"Codex/gpt": "high"},
-        {"codex/gpt": 3},
+        ({}, "invalid_worker"),
+        ({"chat": "opus"}, "invalid_worker"),
+        ({"coordinator": {"engine": "claude"}}, "invalid_worker"),
+        ({"chat": {"engine": "Codex", "model": "gpt"}}, "invalid_engine"),
+        ({"chat": {"engine": "codex", "model": "a b"}}, "invalid_model"),
+        ({"chat": {"engine": "codex", "model": "gpt", "effort": "Very high"}}, "invalid_effort"),
     ],
 )
-def test_only_an_effort_or_none_is_a_models_default(owner, workspace, efforts):
-    refused = owner.post("/api/workspace/defaults", {"efforts": efforts}, JSON)
-    assert (refused.status_code, refused.json()) == (400, {"error": "invalid_effort"})
-    assert workspace.asked == []
-
-
-@pytest.mark.parametrize("given", [{}, {"chat": ""}, {"coordinator": 5}, {"chat": "a b"}])
-def test_only_a_model_or_none_is_a_default(owner, workspace, given):
+def test_only_an_engines_model_at_an_effort_or_none_is_a_default(owner, workspace, given, error):
     refused = owner.post("/api/workspace/defaults", given, JSON)
-    assert (refused.status_code, refused.json()) == (400, {"error": "invalid_model"})
+    assert (refused.status_code, refused.json()) == (400, {"error": error})
     assert workspace.asked == []
 
 

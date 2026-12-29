@@ -57,10 +57,8 @@ export interface RoundFavorite {
 export interface Defaults {
   favorites?: RoundFavorite[];
   projectFavorites?: Record<string, string>;
-  chat: string | null;
-  coordinator: string | null;
-  /** The effort each model thinks at unless a chat's owner chose one, by `<engine>/<model>`. */
-  efforts?: Record<string, string>;
+  chat: RoleChoice | null;
+  coordinator: RoleChoice | null;
 }
 
 /** A model a chat may run on, as the workspace lists it, with the efforts it may think at. */
@@ -70,7 +68,6 @@ interface Model {
   name: string;
   standard?: boolean;
   efforts?: { value: string; name: string }[];
-  effort?: string | null;
 }
 
 interface Accounts {
@@ -535,86 +532,96 @@ const ROLES = [
   ['coordinator', 'workspace.defaults.coordinator'],
 ] as const;
 
-/** The Claude models new chats and rounds' coordinators start on unless chosen (PJ30). */
-function DefaultModels({ models, defaults }: Pick<Accounts, 'models' | 'defaults'>) {
+const keyOf = (model: Pick<Model, 'engine' | 'value'>) => `${model.engine}/${model.value}`;
+
+/** The model of any signed-in engine, at one of its efforts, new chats and rounds' coordinators
+    start on unless chosen (PJ30). */
+function DefaultModels({
+  engines,
+  models,
+  defaults,
+}: Pick<Accounts, 'engines' | 'models' | 'defaults'>) {
   const { t } = useI18n();
   const client = useQueryClient();
-  const claude = models.filter((model) => model.engine === STANDARD);
-  const standard = claude.find((model) => model.standard)?.value ?? '';
+  const signed = engines.filter((engine) => engine.signedIn);
+  const offered = models.filter((model) => signed.some((engine) => engine.name === model.engine));
+  const standard = offered.find((model) => model.engine === STANDARD && model.standard);
   const chosen = useMutation({
     mutationFn: (asked: Partial<Defaults>) => postJson<Defaults>('/api/workspace/defaults', asked),
     onSettled: () => client.invalidateQueries({ queryKey: ['workspace'] }),
   });
-  if (!claude.length) return null;
+  if (!offered.length) return null;
+  const titled = (model: Model) =>
+    `${signed.find((engine) => engine.name === model.engine)?.title ?? model.engine} · ${model.name}`;
   return (
     <Headed heading={t('workspace.defaults')}>
       <div className="flex flex-col gap-2">
-        {ROLES.map(([role, label]) => (
-          <label key={role} className={inlineField}>
-            {t(label)}
-            <Select
-              value={defaults[role] ?? standard}
-              disabled={chosen.isPending}
-              onChange={(event) => chosen.mutate({ [role]: event.target.value })}
-              density="compact"
-            >
-              {claude.map((model) => (
-                <option key={model.value} value={model.value}>
-                  {model.name}
-                </option>
-              ))}
-            </Select>
-          </label>
-        ))}
-      </div>
-      {chosen.isError && <p className="text-sm text-danger">{errorMessage(chosen.error, t)}</p>}
-    </Headed>
-  );
-}
-
-/** The effort each model of a signed-in engine thinks at unless a chat's owner chooses one; none
-    leaves it at its engine's own. */
-function DefaultEfforts({ engines, models }: Pick<Accounts, 'engines' | 'models'>) {
-  const { t } = useI18n();
-  const client = useQueryClient();
-  const chosen = useMutation({
-    mutationFn: (efforts: Record<string, string | null>) =>
-      postJson<Defaults>('/api/workspace/defaults', { efforts }),
-    onSettled: () => client.invalidateQueries({ queryKey: ['workspace'] }),
-  });
-  const offered = engines
-    .filter((engine) => engine.signedIn)
-    .map((engine) => ({
-      engine,
-      models: models.filter((model) => model.engine === engine.name && model.efforts?.length),
-    }))
-    .filter(({ models }) => models.length);
-  if (!offered.length) return null;
-  return (
-    <Headed heading={t('workspace.defaults.effort')}>
-      <div className="flex flex-col gap-2">
-        {offered.flatMap(({ engine, models }) =>
-          models.map((model) => (
-            <label key={`${engine.name}/${model.value}`} className={inlineField}>
-              {offered.length > 1 ? `${engine.title} · ${model.name}` : model.name}
-              <Select
-                value={model.effort ?? ''}
-                disabled={chosen.isPending}
-                onChange={(event) =>
-                  chosen.mutate({ [`${engine.name}/${model.value}`]: event.target.value || null })
-                }
-                density="compact"
-              >
-                <option value="">{t('workspace.effort.own')}</option>
-                {model.efforts?.map((effort) => (
-                  <option key={effort.value} value={effort.value}>
-                    {effort.name}
-                  </option>
-                ))}
-              </Select>
-            </label>
-          )),
-        )}
+        {ROLES.map(([role, label]) => {
+          const preset = defaults[role];
+          const model =
+            offered.find((each) => each.engine === preset?.engine && each.value === preset.model) ??
+            standard;
+          const effort =
+            preset && model && keyOf(model) === `${preset.engine}/${preset.model}`
+              ? (preset.effort ?? '')
+              : '';
+          return (
+            <div key={role} className={inline}>
+              <label className={inlineField}>
+                {t(label)}
+                <Select
+                  value={model ? keyOf(model) : ''}
+                  disabled={chosen.isPending}
+                  onChange={(event) => {
+                    const next = offered.find((each) => keyOf(each) === event.target.value);
+                    if (!next) return;
+                    const kept = next.efforts?.some((each) => each.value === effort);
+                    chosen.mutate({
+                      [role]: {
+                        engine: next.engine,
+                        model: next.value,
+                        effort: kept ? effort : null,
+                      },
+                    });
+                  }}
+                  density="compact"
+                >
+                  {offered.map((each) => (
+                    <option key={keyOf(each)} value={keyOf(each)}>
+                      {titled(each)}
+                    </option>
+                  ))}
+                </Select>
+              </label>
+              {model && !!model.efforts?.length && (
+                <label className="flex flex-col gap-1 text-sm">
+                  {t('workspace.effort')}
+                  <Select
+                    value={effort}
+                    disabled={chosen.isPending}
+                    onChange={(event) =>
+                      chosen.mutate({
+                        [role]: {
+                          engine: model.engine,
+                          model: model.value,
+                          effort: event.target.value || null,
+                        },
+                      })
+                    }
+                    density="compact"
+                  >
+                    <option value="">{t('workspace.effort.own')}</option>
+                    {model.efforts.map((each) => (
+                      <option key={each.value} value={each.value}>
+                        {each.name}
+                      </option>
+                    ))}
+                  </Select>
+                </label>
+              )}
+            </div>
+          );
+        })}
       </div>
       {chosen.isError && <p className="text-sm text-danger">{errorMessage(chosen.error, t)}</p>}
     </Headed>
@@ -640,7 +647,6 @@ export function EngineAccounts() {
       )}
       <SavedFavorites defaults={accounts.data.defaults} />
       <DefaultModels {...accounts.data} />
-      <DefaultEfforts {...accounts.data} />
     </div>
   );
 }

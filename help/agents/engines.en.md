@@ -35,13 +35,9 @@ Which accounts the chats may run on is set in the side bar of Projects: each acc
 
 ### Default models
 
-1. Under {t:workspace.defaults} choose the {t:workspace.defaults.chat} and the {t:workspace.defaults.coordinator} among the models Claude Code offers. The choice is saved at once.
-2. A new chat with no model chosen starts on the model for chats, and a new round's coordinator on the model for coordinators. The same holds for a round's chats whose coordinator named no model, for scheduled chats and for chats a project calls without a model.
-
-### Default effort
-
-1. Under {t:workspace.defaults.effort} every model of a signed-in engine that offers a choice stands with the efforts it may think at, by the names its engine gives them. Choose one, or {t:workspace.effort.own} to leave the model at what its engine chooses. The choice is saved at once.
-2. A new chat, a round's coordinator, a handed-over chat and a chat given another model think at the default effort of the model they run on, unless the chat's own effort was chosen in its conversation and the model offers it.
+1. Under {t:workspace.defaults} choose the {t:workspace.defaults.chat} and the {t:workspace.defaults.coordinator} among the models of every signed-in engine, each named by its engine and model. Beside a model that offers a choice stands its {t:workspace.effort}: choose one, or {t:workspace.effort.own} to leave it to the engine. The choice is saved at once.
+2. A new chat with no model chosen starts on the model for chats at its effort, and a new round's coordinator on the model for coordinators at its effort. The model for chats also holds for a round's chats whose coordinator named no model, for scheduled chats, for handed-over chats and for chats a project calls without a model, wherever they run on its engine.
+3. A chat started on another model, or given another one, thinks at the effort chosen in its conversation where that model offers it, and otherwise at its engine's own.
 
 ### Personal favorites
 
@@ -66,7 +62,7 @@ A chat a project called for an account of its choosing (Projects, the call from 
 
 The workspace reads each account's limits from the chats' own answers; an account whose measure is old, the active one after five minutes and the others after half an hour, it measures with one short question to the smallest model. A model's own limit, Fable's for instance, is told only in answers of that model, so the workspace keeps the last one it heard, through a restart too, until its reset.
 
-The workspace keeps the default models, so they hold for the chats it starts with no page open as well. A model a round names, one chosen in the form and one in a project's call come first. Until a default model is chosen, a chat gets Claude Code's own default. The section stands only once Claude Code is at hand and has told its models.
+The workspace keeps the default models, so they hold for the chats it starts with no page open as well. A model a round names, one chosen in the form and one in a project's call come first. Until a default model is chosen, a chat gets Claude Code's own default. The section stands only once a signed-in engine has told its models.
 
 The side bar of Projects shows the usage of every engine signed in for which you did not untick {t:workspace.engines.limits}, each under its company's name and in the same look. An engine not signed in does not stand in the side bar. The choice is your account's and reaches every open page of Projects at once.
 

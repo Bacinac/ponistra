@@ -1493,7 +1493,6 @@ export const hr = {
   'workspace.defaults': 'Zadani modeli',
   'workspace.defaults.chat': 'Zadani model za razgovore',
   'workspace.defaults.coordinator': 'Zadani model za koordinatore',
-  'workspace.defaults.effort': 'Zadana razina razmišljanja',
   'workspace.accounts': 'Računi za Claude',
   'workspace.accounts.add': 'Dodaj račun',
   'workspace.accounts.name': 'Naziv računa',

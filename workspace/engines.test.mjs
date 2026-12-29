@@ -397,33 +397,30 @@ test('Codex signs in through the browser, by the address the browser was sent ba
   assert.ok(told().some((each) => each.method === 'session/close'));
 });
 
-test('The default models are kept, each a model Claude offers or none', () => {
-  assert.deepEqual(chats.defaultsOf(), { chat: null, coordinator: null, efforts: {} });
-  assert.throws(() => chats.defaultsChosen({ chat: 'nobody-offers' }), {
+test('The default models are kept, each a model an engine offers at one of its efforts, or none', () => {
+  assert.deepEqual(chats.defaultsOf(), { chat: null, coordinator: null });
+  assert.throws(
+    () => chats.defaultsChosen({ chat: { engine: 'claude', model: 'nobody-offers' } }),
+    {
+      status: 400,
+      message: 'invalid_model',
+    },
+  );
+  assert.throws(() => chats.defaultsChosen({ coordinator: 'opus' }), {
     status: 400,
-    message: 'invalid_model',
+    message: 'invalid_engine',
   });
-  assert.throws(() => chats.defaultsChosen({ coordinator: 5 }), {
-    status: 400,
-    message: 'invalid_model',
-  });
-  assert.deepEqual(chats.defaultsChosen({ coordinator: null }), {
-    chat: null,
-    coordinator: null,
-    efforts: {},
-  });
+  assert.deepEqual(chats.defaultsChosen({ coordinator: null }), { chat: null, coordinator: null });
   writeFileSync(
     join(HOME, '.claude', 'ponistra-defaults.json'),
     JSON.stringify({
-      chat: 'opus',
-      coordinator: 7,
-      efforts: { 'claude/opus': 'high', 'claude/fable': 3 },
+      chat: { engine: 'claude', model: 'opus', effort: 'high' },
+      coordinator: 'opus',
     }),
   );
   assert.deepEqual(chats.defaultsOf(), {
-    chat: 'opus',
+    chat: { engine: 'claude', model: 'opus', effort: 'high' },
     coordinator: null,
-    efforts: { 'claude/opus': 'high' },
   });
   rmSync(join(HOME, '.claude', 'ponistra-defaults.json'));
 });
@@ -508,7 +505,7 @@ test('a chat on Codex runs on the session Codex names, in its auto preset, and i
   assert.throws(() => chats.choose(chat, 'opus'), { status: 400, message: 'invalid_model' });
 });
 
-test("a chat thinks at its model's default effort, at the one its owner chooses, and keeps it on another model that offers it", async () => {
+test('a chat starts on the default model of its engine at its effort, thinks at the one its owner chooses, and keeps it on another model that offers it', async () => {
   const efforts = (model) =>
     chats
       .modelsOf()
@@ -522,20 +519,16 @@ test("a chat thinks at its model's default effort, at the one its owner chooses,
       ['low', 'medium', 'high', 'xhigh'],
     ],
   );
-  assert.throws(() => chats.defaultsChosen({ efforts: { 'codex/gpt-a': 'xhigh' } }), {
-    status: 400,
-    message: 'invalid_effort',
-  });
-  assert.throws(() => chats.defaultsChosen({ efforts: { 'nobody/gpt-a': 'low' } }), {
-    status: 400,
-    message: 'invalid_effort',
-  });
-  chats.defaultsChosen({ efforts: { 'codex/gpt-b': 'xhigh' } });
-  assert.equal(
-    chats.modelsOf().find((each) => each.engine === 'codex' && each.value === 'gpt-b').effort,
-    'xhigh',
+  assert.throws(
+    () => chats.defaultsChosen({ chat: { engine: 'codex', model: 'gpt-a', effort: 'xhigh' } }),
+    { status: 400, message: 'invalid_effort' },
   );
-  const chat = await chats.begun(randomUUID(), FOLDER, 'hello', [], 'gpt-b', 'codex');
+  assert.throws(
+    () => chats.defaultsChosen({ chat: { engine: 'nobody', model: 'gpt-a', effort: 'low' } }),
+    { status: 400, message: 'invalid_engine' },
+  );
+  chats.defaultsChosen({ chat: { engine: 'codex', model: 'gpt-b', effort: 'xhigh' } });
+  const chat = await chats.begun(randomUUID(), FOLDER, 'hello', [], null, 'codex');
   begun.push(chat.session);
   await until(() => hosted(chat.session) && !hosted(chat.session).answering);
   const set = () =>
@@ -578,8 +571,8 @@ test("a chat thinks at its model's default effort, at the one its owner chooses,
     effort: 'high',
     engine: 'codex',
   });
-  chats.defaultsChosen({ efforts: { 'codex/gpt-b': null } });
-  assert.deepEqual(chats.defaultsOf().efforts, {});
+  chats.defaultsChosen({ chat: null });
+  assert.equal(chats.defaultsOf().chat, null);
 });
 
 test('Codex takes a question and its picture and shows its answer inside the same running turn', async () => {

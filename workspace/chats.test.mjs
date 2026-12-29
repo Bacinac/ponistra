@@ -337,15 +337,15 @@ test('a message not yet read is withdrawn by the command that carried it', async
   await assert.rejects(chats.withdraw(session, 41), { status: 409, message: 'already_read' });
 });
 
-test("a chat starts at its model's default effort, and its owner changes it while it runs", async () => {
+test('a chat starts on the default model at its effort, and its owner changes it while it runs', async () => {
   assert.deepEqual(chats.modelsOf().find(({ value }) => value === 'opus').efforts, [
     { value: 'low', name: 'Low' },
     { value: 'high', name: 'High' },
     { value: 'max', name: 'Max' },
   ]);
   assert.deepEqual(chats.modelsOf().find(({ value }) => value === 'haiku').efforts, []);
-  chats.defaultsChosen({ efforts: { 'claude/opus': 'high' } });
-  const { session, chat } = await start('hello', 'opus');
+  chats.defaultsChosen({ chat: { engine: 'claude', model: 'opus', effort: 'high' } });
+  const { session, chat } = await start('hello');
   await until(() => hosted(session) && !hosted(session).answering);
   assert.ok(told(session)[0].args.includes('--effort=high'));
   assert.equal(hosted(session).effort, 'high');
@@ -362,7 +362,7 @@ test("a chat starts at its model's default effort, and its owner changes it whil
     status: 400,
     message: 'invalid_effort',
   });
-  chats.defaultsChosen({ efforts: { 'claude/opus': null } });
+  chats.defaultsChosen({ chat: null });
 });
 
 test('a chat is given another model, renamed, and images go along', async () => {

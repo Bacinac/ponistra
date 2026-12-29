@@ -194,9 +194,8 @@ interface Model {
   name: string;
   resolved: string;
   standard?: boolean;
-  /** The efforts it may think at, as its engine names them, and the one its chats start at. */
+  /** The efforts it may think at, as its engine names them. */
   efforts?: Effort[];
-  effort?: string | null;
 }
 
 /** An effort a model may think at: its engine's word for it and the name it shows. */
@@ -1468,10 +1467,11 @@ function NewChat({
 }) {
   const { t } = useI18n();
   const [said, setSaid] = useState(prompt);
-  const claude = models.filter((model) => model.engine === STANDARD);
   const preset = round ? defaults.coordinator : defaults.chat;
   const standard =
-    claude.find((model) => model.value === preset) ?? claude.find((model) => model.standard);
+    models.find((model) => model.engine === preset?.engine && model.value === preset.model) ??
+    models.find((model) => model.engine === STANDARD && model.standard);
+  const presetLevel = (standard?.engine === preset?.engine && preset?.effort) || '';
   const [model, setModel] = useState<Model | null>(null);
   const [worker, setWorker] = useState<Model | 'same' | null>(null);
   const roles = round && roundWorkers;
@@ -1489,15 +1489,17 @@ function NewChat({
   const missing =
     !!picked && (!active || !available(active.coordinator) || !available(active.worker));
   const [saving, setSaving] = useState(false);
-  const [leaderLevel, setLeaderLevel] = useState('');
+  const [leaderLevel, setLeaderLevel] = useState<string | null>(null);
   const [workerLevel, setWorkerLevel] = useState('');
-  const level = active ? (active.coordinator.effort ?? '') : leaderLevel;
   const otherLevel = active ? (active.worker.effort ?? '') : workerLevel;
   const chosen = active
     ? byRole(active.coordinator)
     : (model ??
       standard ??
       (roles ? (models.find((each) => each.standard) ?? models[0]) : undefined));
+  const level = active
+    ? (active.coordinator.effort ?? '')
+    : (leaderLevel ?? (chosen === standard ? presetLevel : ''));
   const selectedWorker = active ? byRole(active.worker) : worker === 'same' ? chosen : worker;
   const customize = () => {
     if (active) {
@@ -1544,9 +1546,12 @@ function NewChat({
         ...(picked
           ? { favorite: picked }
           : {
-              ...(chosen && (chosen !== standard || round) && { model: chosen.value }),
-              ...(chosen && chosen.engine !== STANDARD && { engine: chosen.engine }),
-              ...(canSave && level && { effort: level }),
+              ...(chosen &&
+                (round || chosen !== standard || level !== presetLevel) && {
+                  engine: chosen.engine,
+                  model: chosen.value,
+                  ...(level && { effort: level }),
+                }),
               ...(selectedWorker && { worker: role(selectedWorker, otherLevel) }),
             }),
         ...(when && { when }),
@@ -3235,11 +3240,7 @@ function RoleEffort({
         value={effort}
         onChange={(event) => onChange(event.target.value)}
       >
-        <option value="">
-          {model.effort
-            ? t('workspace.defaults.effort') + ' · ' + model.effort
-            : t('workspace.effort.own')}
-        </option>
+        <option value="">{t('workspace.effort.own')}</option>
         {model.efforts.map((item) => (
           <option value={item.value} key={item.value}>
             {item.name}
@@ -3259,7 +3260,7 @@ function EffortChoice({ chat, models }: { chat: Viewed; models: Model[] }) {
     own.find((model) => model.resolved === chat.model) ?? own.find((model) => model.standard);
   const efforts = current?.efforts ?? [];
   if (!efforts.length) return null;
-  const value = chat.effort ?? current?.effort ?? '';
+  const value = chat.effort ?? '';
   const name = efforts.find((effort) => effort.value === value)?.name ?? t('workspace.effort.own');
   return (
     <Menu

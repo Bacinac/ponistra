@@ -246,53 +246,54 @@ test('removing a favorite in settings leaves a pinned one in place', async () =>
   await waitFor(() => expect(changes).toEqual([{ favorite: { action: 'remove', id: 'free' } }]));
 });
 
-test("each model's default effort is chosen among those it offers, or left at its engine's own", async () => {
-  const asked: Asked[] = [];
+test("a default model is any signed-in engine's, at one of its efforts or the engine's own", async () => {
+  const asked: unknown[] = [];
   const efforts = [
     { value: 'medium', name: 'Medium' },
     { value: 'xhigh', name: 'Xhigh' },
   ];
-  let astra: string | null = null;
+  let chat: unknown = null;
   serve({
     'GET /api/workspace/projects': () => ({
       projects: [],
-      engines: [CLAUDE, { ...CODEX, signedIn: true }],
+      engines: [CLAUDE, { ...CODEX, signedIn: true }, GOOGLE],
       hidden: [],
       models: [
-        {
-          engine: 'claude',
-          value: 'opus',
-          name: 'Opus 5.5',
-          standard: true,
-          efforts: [],
-          effort: null,
-        },
-        { engine: 'codex', value: 'gpt-6.3-astra', name: 'GPT-6.3 Astra', efforts, effort: astra },
+        { engine: 'claude', value: 'opus', name: 'Opus 5.5', standard: true, efforts: [] },
+        { engine: 'codex', value: 'gpt-6.3-astra', name: 'GPT-6.3 Astra', efforts },
+        { engine: 'antigravity', value: 'gemini', name: 'Gemini', efforts: [] },
       ],
-      defaults: { chat: null, coordinator: null, efforts: {} },
+      defaults: { chat, coordinator: null },
     }),
     'POST /api/workspace/defaults': async (request: Request) => {
-      const given = (await request.json()) as { efforts: Record<string, string | null> };
+      const given = (await request.json()) as { chat: unknown };
       asked.push(given);
-      astra = given.efforts['codex/gpt-6.3-astra'];
-      return { chat: null, coordinator: null, efforts: {} };
+      chat = given.chat;
+      return { chat, coordinator: null };
     },
   });
   const { user } = open('/settings/engines', OWNER);
-  const section = (
-    await screen.findByRole('heading', { name: 'Zadana razina razmišljanja' })
-  ).closest('section')!;
-  const astraEffort = within(section).getByRole<HTMLSelectElement>('combobox', {
-    name: 'GPT-6.3 Astra',
+  const section = (await screen.findByRole('heading', { name: 'Zadani modeli' })).closest(
+    'section',
+  )!;
+  const model = within(section).getByRole<HTMLSelectElement>('combobox', {
+    name: 'Zadani model za razgovore',
   });
-  expect(within(section).queryByRole('combobox', { name: /Opus/ })).toBeNull();
-  expect(astraEffort.value).toBe('');
-  await user.selectOptions(astraEffort, 'xhigh');
-  await waitFor(() => expect(astraEffort.value).toBe('xhigh'));
-  await user.selectOptions(astraEffort, '');
-  await waitFor(() => expect(astraEffort.value).toBe(''));
+  expect(model.value).toBe('claude/opus');
+  expect([...model.options].map((option) => option.text)).toEqual([
+    'Claude · Opus 5.5',
+    'Codex · GPT-6.3 Astra',
+  ]);
+  expect(within(section).queryByRole('combobox', { name: 'Razina razmišljanja' })).toBeNull();
+  await user.selectOptions(model, 'codex/gpt-6.3-astra');
+  const effort = await within(section).findByRole<HTMLSelectElement>('combobox', {
+    name: 'Razina razmišljanja',
+  });
+  expect(effort.value).toBe('');
+  await user.selectOptions(effort, 'xhigh');
+  await waitFor(() => expect(effort.value).toBe('xhigh'));
   expect(asked).toEqual([
-    { efforts: { 'codex/gpt-6.3-astra': 'xhigh' } },
-    { efforts: { 'codex/gpt-6.3-astra': null } },
+    { chat: { engine: 'codex', model: 'gpt-6.3-astra', effort: null } },
+    { chat: { engine: 'codex', model: 'gpt-6.3-astra', effort: 'xhigh' } },
   ]);
 });

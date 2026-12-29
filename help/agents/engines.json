@@ -8,7 +8,7 @@
     "workspace.removeFavorite"
   ],
   "describes": {
-    "frontend/src/workspaceEngines.tsx#EngineAccounts": "37e7db1aed90",
+    "frontend/src/workspaceEngines.tsx#EngineAccounts": "22520d090058",
     "frontend/src/workspaceEnginesData.ts#shownLimits": "469070d9cf1d",
     "backend/apps/workspace/views.py#engines": "cf2b194aa890",
     "workspace/chats.mjs": "8380f054218e",
@@ -17,7 +17,7 @@
     "backend/apps/workspace/accounts.py": "b461f586e4a1",
     "backend/apps/workspace/views.py#account": "2ea7ffb5cc3b",
     "workspace/accounts.mjs": "a4464651a5de",
-    "frontend/src/workspaceEngines.tsx#DefaultModels": "42e0b78bf44c",
-    "backend/apps/workspace/views.py#defaults": "54f062b08528"
+    "frontend/src/workspaceEngines.tsx#DefaultModels": "aea10927d46b",
+    "backend/apps/workspace/views.py#defaults": "5cffe3d087a7"
   }
 }

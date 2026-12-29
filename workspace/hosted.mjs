@@ -48,8 +48,8 @@ const BRIDGE = fileURLToPath(new URL('./mcp-stdio.mjs', import.meta.url));
 // the same through Claude Code's hooks for an engine that announces `heard`).
 const HEARD = join(homedir(), '.claude', 'ponistra-heard');
 const HEARD_MESSAGE = 500;
-// The models Claude's chats start on when nobody chose one (PJ30): {chat, coordinator}, each a
-// model Claude offers or null for Claude Code's own.
+// What chats and rounds' coordinators start on when nobody chose (PJ30): {chat, coordinator}, each
+// {engine, model, effort} or null for Claude Code's own model at its own effort.
 const DEFAULTS = join(homedir(), '.claude', 'ponistra-defaults.json');
 const ROLES = ['chat', 'coordinator'];
 const SESSION = /^[0-9a-f-]{36}$/;
@@ -657,7 +657,11 @@ export const begun = async (
   const kind = kindOf(name);
   if (model !== null && !offered(kind.name, model)) throw new Refusal(400, 'invalid_model');
   if (account !== null && kind.name !== STANDARD) throw new Refusal(400, 'invalid_account');
-  if (model === null && kind.name === STANDARD) model = defaultsOf().chat;
+  const preset = defaultsOf().chat;
+  if (model === null && preset?.engine === kind.name) {
+    model = preset.model;
+    if (effort === undefined) effort = preset.effort;
+  }
   const engine = await engineOf(kind.name);
   const context = await contextFor(
     folder,
@@ -672,7 +676,7 @@ export const begun = async (
       sessionId: session,
       model,
       mode: kind.mode,
-      effort: effort === undefined ? effortFor(kind.name) : effort,
+      effort: effort ?? null,
       mcpServers: serversFor(engine, mark),
     });
   } catch (error) {
@@ -842,19 +846,14 @@ const learned = (name, configOptions) => {
 
 /** The models a chat may run on, each with its engine, as the engines name them; an engine's
     are empty until it was first asked. */
-export const modelsOf = () => {
-  const { efforts } = defaultsOf();
-  return [...ENGINES.keys()].flatMap((name) =>
+export const modelsOf = () =>
+  [...ENGINES.keys()].flatMap((name) =>
     (models.get(name) ?? []).map((model) => ({
       engine: name,
       ...model,
       efforts: model.efforts ?? [],
-      effort: efforts[effortKey(name, model.value)] ?? null,
     })),
   );
-};
-
-const effortKey = (engine, model) => `${engine}/${model}`;
 
 const standardOf = (name) =>
   (models.get(name) ?? []).find((model) => model.standard)?.value ?? null;
@@ -865,59 +864,52 @@ const effortOffered = (name, model, effort) =>
     ?.efforts?.some(({ value }) => value === effort) ?? false;
 
 /** The effort a session on the engine thinks at on a model: the one its owner chose for the chat
-    where that model offers it, else the owner's default for the model, else the engine's own. */
+    where that model offers it, else the engine's own. */
 const effortFor =
   (name, chosen = null) =>
   (model) => {
     const on = model ?? standardOf(name);
-    if (on === null) return null;
-    if (chosen && effortOffered(name, on, chosen)) return chosen;
-    return defaultsOf().efforts[effortKey(name, on)] ?? null;
+    return on !== null && chosen && effortOffered(name, on, chosen) ? chosen : null;
   };
 
-/** The models Claude's chats and rounds' coordinators start on unless chosen, null for Claude
-    Code's own. */
+const roleKept = (role) =>
+  role &&
+  typeof role === 'object' &&
+  ENGINES.has(role.engine) &&
+  typeof role.model === 'string' &&
+  (role.effort === null || typeof role.effort === 'string')
+    ? { engine: role.engine, model: role.model, effort: role.effort }
+    : null;
+
+/** What chats and rounds' coordinators start on unless chosen, each {engine, model, effort}, null
+    for Claude Code's own. */
 export const defaultsOf = () => {
   const kept = readJson(DEFAULTS) ?? {};
-  const efforts = Object.fromEntries(
-    Object.entries(kept.efforts && typeof kept.efforts === 'object' ? kept.efforts : {}).filter(
-      ([, level]) => typeof level === 'string',
-    ),
-  );
-  const roles = Object.fromEntries(
-    ROLES.map((role) => [role, typeof kept[role] === 'string' ? kept[role] : null]),
-  );
+  const roles = Object.fromEntries(ROLES.map((role) => [role, roleKept(kept[role])]));
   const saved = Array.isArray(kept.favorites)
     ? { favorites: kept.favorites, projectFavorites: kept.projectFavorites ?? {} }
     : {};
-  return { ...roles, efforts, ...saved };
+  return { ...roles, ...saved };
 };
 
-/** The owner's choice of the default models, each one Claude offers or null. */
+const roleChosen = (role) => {
+  if (role === null) return null;
+  if (!role || typeof role !== 'object' || !ENGINES.has(role.engine))
+    throw new Refusal(400, 'invalid_engine');
+  if (typeof role.model !== 'string' || !offered(role.engine, role.model))
+    throw new Refusal(400, 'invalid_model');
+  const effort = role.effort ?? null;
+  if (effort !== null && !effortOffered(role.engine, role.model, effort))
+    throw new Refusal(400, 'invalid_effort');
+  return { engine: role.engine, model: role.model, effort };
+};
+
+/** The owner's choice of what chats and coordinators start on, each a model an engine offers at
+    one of its efforts, or null. */
 export const defaultsChosen = (given, saved = {}) => {
   const chosen = { ...defaultsOf(), ...saved };
-  for (const role of ROLES) {
-    if (!(role in (given ?? {}))) continue;
-    const model = given[role];
-    if (model !== null && (typeof model !== 'string' || !offered(STANDARD, model)))
-      throw new Refusal(400, 'invalid_model');
-    chosen[role] = model;
-  }
-  // The effort each model thinks at unless a chat's owner chose one, by `<engine>/<model>`; null
-  // leaves the model at its engine's own.
-  for (const [key, level] of Object.entries(given?.efforts ?? {})) {
-    const at = key.indexOf('/');
-    const name = key.slice(0, at);
-    if (
-      at < 1 ||
-      !ENGINES.has(name) ||
-      (level !== null &&
-        (typeof level !== 'string' || !effortOffered(name, key.slice(at + 1), level)))
-    )
-      throw new Refusal(400, 'invalid_effort');
-    if (level === null) delete chosen.efforts[key];
-    else chosen.efforts[key] = level;
-  }
+  for (const role of ROLES)
+    if (Object.hasOwn(given ?? {}, role)) chosen[role] = roleChosen(given[role]);
   writeJson(DEFAULTS, chosen);
   changed();
   return chosen;
@@ -936,8 +928,7 @@ export const choose = (chat, model, selected = null) => {
     if (chat.record) chat.record.model = model;
     kept();
     changed();
-    // The new model thinks at the effort chosen for the chat where it offers it, else at its own
-    // default, as it would have started.
+    // The new model thinks at the effort chosen for the chat where it offers it.
     const effort = effortFor(chat.engine, chat.effort)(model);
     if (
       effort &&

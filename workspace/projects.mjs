@@ -1865,7 +1865,7 @@ const roleGiven = (choice) => {
   const role = workerGiven(choice);
   if (!role.model) throw new Refusal(400, 'invalid_model');
   const model = modelsOf().find((each) => each.engine === role.engine && each.value === role.model);
-  const effort = Object.hasOwn(choice, 'effort') ? choice.effort : (model.effort ?? null);
+  const effort = choice.effort ?? null;
   if (effort !== null && !model.efforts?.some((each) => each.value === effort))
     throw new Refusal(400, 'invalid_effort');
   return { ...role, effort };
@@ -3085,7 +3085,8 @@ const carriedOut = async (given) => {
     if (!text) throw new Refusal(400, 'invalid_text');
     const images = imagesGiven(given.images);
     const favorite = given.favorite == null ? null : favoriteOf(given.favorite);
-    const engine = favorite?.coordinator.engine ?? engineGiven(given.engine);
+    const preset = given.engine == null && given.model == null ? defaultsOf().chat : null;
+    const engine = favorite?.coordinator.engine ?? preset?.engine ?? engineGiven(given.engine);
     const model = favorite?.coordinator.model ?? modelGiven(given.model, engine);
     if (favorite) {
       command.worker = { ...favorite.worker, favorite };

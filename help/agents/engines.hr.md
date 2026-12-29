@@ -35,13 +35,9 @@ Na kojima računima razgovori smiju raditi, određuje se u bočnoj traci Projeka
 
 ### Zadani modeli
 
-1. Pod {t:workspace.defaults} odaberite {t:workspace.defaults.chat} i {t:workspace.defaults.coordinator} među modelima koje Claude Code nudi. Izbor se sprema odmah.
-2. Novi razgovor bez odabranog modela kreće na modelu za razgovore, a koordinator novog kruga na modelu za koordinatore. Isto vrijedi za razgovore kruga kojima koordinator nije zadao model, za zakazane razgovore i za razgovore koje projekt pozove bez modela.
-
-### Zadana razina razmišljanja
-
-1. Pod {t:workspace.defaults.effort} stoji svaki model prijavljenog pogona koji nudi izbor, s razinama razmišljanja koje podržava, pod imenima koja im daje pogon. Odaberite jednu, ili {t:workspace.effort.own} da model radi na razini koju pogon sam odabere. Izbor se sprema odmah.
-2. Novi razgovor, koordinator kruga, predani razgovor i razgovor kojemu promijenite model rade na zadanoj razini modela na kojemu rade, osim ako je razgovoru u njegovom prikazu odabrana vlastita razina koju model nudi.
+1. Pod {t:workspace.defaults} odaberite {t:workspace.defaults.chat} i {t:workspace.defaults.coordinator} među modelima svih prijavljenih pogona, svaki naveden imenom pogona i modela. Uz model koji nudi izbor stoji njegova {t:workspace.effort}: odaberite jednu, ili {t:workspace.effort.own} da je odabere pogon. Izbor se sprema odmah.
+2. Novi razgovor bez odabranog modela kreće na modelu za razgovore na njegovoj razini, a koordinator novog kruga na modelu za koordinatore na njegovoj razini. Model za razgovore vrijedi i za razgovore kruga kojima koordinator nije zadao model, za zakazane i predane razgovore te za razgovore koje projekt pozove bez modela, kad god rade na njegovom pogonu.
+3. Razgovor pokrenut na drugom modelu, ili kojemu promijenite model, radi na razini odabranoj u njegovom prikazu ako je taj model nudi, a inače na razini koju pogon sam odabere.
 
 ### Osobni favoriti
 
@@ -66,7 +62,7 @@ Razgovor koji je projekt pozvao za račun po svojem izboru (Projekti, poziv iz k
 
 Limite svakog računa radni prostor čita iz odgovora samih razgovora; račun čije je mjerenje staro, aktivni nakon pet minuta, a ostali nakon pola sata, izmjeri jednim kratkim upitom najmanjem modelu. Limit pojedinog modela, primjerice Fablea, javlja se samo u odgovorima tog modela, pa radni prostor čuva zadnji koji je čuo, i preko restarta, do njegova resetiranja.
 
-Zadane modele čuva radni prostor, pa vrijede i za razgovore koje pokrene bez stranice. Model koji krug navede, model izabran u obrascu i model u pozivu projekta imaju prednost. Dok zadani model nije odabran, razgovor dobiva zadani model Claude Codea. Odjeljak stoji tek kad je Claude Code pri ruci i javio svoje modele.
+Zadane modele čuva radni prostor, pa vrijede i za razgovore koje pokrene bez stranice. Model koji krug navede, model izabran u obrascu i model u pozivu projekta imaju prednost. Dok zadani model nije odabran, razgovor dobiva zadani model Claude Codea. Odjeljak stoji tek kad je neki prijavljeni pogon javio svoje modele.
 
 Bočna traka Projekata pokazuje potrošnju svakog prijavljenog pogona kojemu niste isključili {t:workspace.engines.limits}, svaku pod imenom tvrtke i u istom obliku. Pogon koji nije prijavljen u bočnoj traci ne stoji. Izbor vrijedi za vaš račun i stiže na svaku otvorenu stranicu Projekata odmah.
 

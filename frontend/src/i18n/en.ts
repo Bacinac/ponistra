@@ -1499,7 +1499,6 @@ export const en: Record<MessageKey, string> = {
   'workspace.defaults': 'Default models',
   'workspace.defaults.chat': 'Default model for chats',
   'workspace.defaults.coordinator': 'Default model for coordinators',
-  'workspace.defaults.effort': 'Default effort',
   'workspace.accounts': 'Claude accounts',
   'workspace.accounts.add': 'Add account',
   'workspace.accounts.name': 'Account name',

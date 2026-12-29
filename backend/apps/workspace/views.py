@@ -64,8 +64,6 @@ PLACE = re.compile(r"\d{1,15}")
 # An engine's name of a model, which the workspace checks against those its engine offers.
 MODEL = re.compile(r"[A-Za-z0-9._:/-]{1,60}")
 EFFORT = re.compile(r"[a-z][a-z0-9_-]{0,19}")
-ENGINE_MODEL = re.compile(r"[a-z][a-z0-9-]{0,19}/[A-Za-z0-9._:/-]{1,60}")
-EFFORTS_SENT = 200
 ENGINE = re.compile(r"[a-z]{1,20}")
 # What the browser brought back from an engine's sign-in: the address it was sent to, or a code.
 ADDRESS = re.compile(r"[\x21-\x7e]{1,4096}")
@@ -330,9 +328,8 @@ def _favorite(change) -> dict:
 
 @api("POST")
 async def defaults(request):
-    """The models Claude's chats and rounds' coordinators start on when nobody chose one, each a
-    model Claude offers or null for Claude Code's own (PJ30), and the effort each model of any
-    engine thinks at unless a chat's owner chose one; the workspace keeps them."""
+    """What chats and rounds' coordinators start on when nobody chose, each an engine's model at
+    one of its efforts or null for Claude Code's own (PJ30); the workspace keeps them."""
     if not owns(request.user):
         return JsonResponse({"error": "not_the_owner"}, status=403)
     given = body(request)
@@ -344,11 +341,9 @@ async def defaults(request):
     chosen = {}
     for role in ("chat", "coordinator"):
         if role in given:
-            chosen[role] = None if given[role] is None else _model(given[role])
-    if "efforts" in given:
-        chosen["efforts"] = _efforts(given["efforts"])
+            chosen[role] = None if given[role] is None else _role(given[role])
     if not chosen:
-        raise Refused(400, "invalid_model")
+        raise Refused(400, "invalid_worker")
     return JsonResponse(await remote.asked("POST", "defaults", chosen))
 
 
@@ -967,18 +962,6 @@ def _effort(effort) -> str:
     if not isinstance(effort, str) or not EFFORT.fullmatch(effort):
         raise Refused(400, "invalid_effort")
     return effort
-
-
-def _efforts(given) -> dict:
-    """Each model's default effort by `<engine>/<model>`, null for the engine's own."""
-    if not isinstance(given, dict) or not given or len(given) > EFFORTS_SENT:
-        raise Refused(400, "invalid_effort")
-    for key, level in given.items():
-        if not ENGINE_MODEL.fullmatch(key):
-            raise Refused(400, "invalid_effort")
-        if level is not None:
-            _effort(level)
-    return given
 
 
 def _engine(engine) -> str:
