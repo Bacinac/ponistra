@@ -8,7 +8,7 @@ Kolege iz instalacije pozivate zvonjenjem, a ostale poveznicom koja im stiže e-
 
 1. U sastanku, ili prije ulaska u novi sastanak, pritisnite {t:invite.add}.
 2. U polje {t:invite.people} upišite osobe, kao primatelje poruke.
-3. Pritisnite {t:invite.send}. Ispod polja piše {t:invite.rung} s imenima kolega kojima zvoni i {t:invite.written} s adresama ostalih. Kolega koji nema otvorenu Ponistru ni uređaj koji prima njezine obavijesti dobiva i poveznicu na sastanak e-poštom, koju otvara svojim računom, pa stoji pod oboje.
+3. Pritisnite {t:invite.send}. Ispod polja piše {t:invite.rung} s imenima kolega kojima zvoni i {t:invite.written} s adresama ostalih. Kolega koji nema otvorenu Ponistru dobiva i poveznicu na sastanak e-poštom, koju otvara svojim računom, pa stoji pod oboje.
 4. Poveznicu možete i sami poslati: {t:meeting.copyLink} je sprema, a {t:invite.share} je šalje aplikacijom uređaja, ako uređaj to nudi.
 
 ### Tko se javio

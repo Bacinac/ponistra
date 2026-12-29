@@ -106,7 +106,7 @@ def test_colleagues_are_rung_and_the_others_are_written_the_link(owner, ana, mon
 
 
 @pytest.mark.django_db
-def test_a_colleague_ponistra_can_ring_for_is_not_written(owner, ana, monkeypatch):
+def test_a_colleague_is_written_unless_a_ponistra_of_theirs_is_open(owner, ana, monkeypatch):
     delivered = []
 
     async def deliver(account, message):
@@ -118,10 +118,13 @@ def test_a_colleague_ponistra_can_ring_for_is_not_written(owner, ana, monkeypatc
     meeting = Meeting.objects.made("Sastanak", owner)
     monkeypatch.setattr(live, "online", lambda: {ana.pk})
     assert invited(signed(owner), meeting, "ana@example.com").json()["written"] == []
+    assert delivered == []
     monkeypatch.setattr(live, "online", set)
     Subscription.objects.create(user=ana, endpoint="https://push.example/1", p256dh=b"k", auth=b"a")
-    assert invited(signed(owner), meeting, "ana@example.com").json()["written"] == []
-    assert delivered == []
+    assert invited(signed(owner), meeting, "ana@example.com").json()["written"] == [
+        "ana@example.com"
+    ]
+    assert len(delivered) == 1
 
 
 @pytest.mark.django_db

@@ -24,7 +24,6 @@ from apps.documents.models import Node
 from apps.documents.views import board_frame, board_page, file_name
 from apps.mail import sending
 from apps.mail.imap import Failed
-from apps.push.models import Subscription
 from apps.users.models import User
 
 from . import helping, livekit, lobby, recordings, rings, rooms, stage
@@ -49,8 +48,7 @@ ASKED = {
         "{name} asks you into a meeting in Ponistra:\n\n{link}\n\nYou need no account to join.\n",
     ),
 }
-# What a colleague rung reads where nothing of PONISTRA could ring for them: no tab open and no
-# browser that takes its notifications.
+# What a colleague rung reads where they have no PONISTRA open.
 UNREACHED = {
     "hr": (
         "{name} vas zove u sastanak",
@@ -224,8 +222,10 @@ def _people(given) -> list:
 def _asked(user, pk: uuid.UUID, people: list, language: str) -> tuple[Meeting, dict, list]:
     """The meeting, the colleagues among the people by the address they asked, and those to write
     to, each with the link that lets them in, the account they are written from and the words
-    they read in their language: everyone outside the installation, and each colleague nothing of
-    PONISTRA could ring for, where the user has an account that sends."""
+    they read in their language: everyone outside the installation, and each colleague with no
+    PONISTRA open, where the user has an account that sends. A push service only takes a
+    notification in, never says it reached the device, so one sent is no reason to leave out the
+    mail."""
     found = _found(pk)
     colleagues, outside, unreached = {}, [], []
     for each in people:
@@ -243,10 +243,8 @@ def _asked(user, pk: uuid.UUID, people: list, language: str) -> tuple[Meeting, d
         account = invitations.writer(user, [each.addr_spec], accounts)
         return each, link, account, words[read]
 
-    reached = live.online() | set(
-        Subscription.objects.filter(user__in=colleagues.values()).values_list("user_id", flat=True)
-    )
-    unreached = [each for each in unreached if colleagues[each.addr_spec.lower()].pk not in reached]
+    online = live.online()
+    unreached = [each for each in unreached if colleagues[each.addr_spec.lower()].pk not in online]
     if not accounts.exists():
         unreached = []
     return (
@@ -275,7 +273,7 @@ def _rung(user, meeting: Meeting, colleagues: list) -> None:
 async def invite(request, pk):
     """Rings the colleagues among the people asked in every PONISTRA they have open, and writes
     each of the others a link of their own that lets them in, from the user's account, before
-    anyone is rung; a colleague nothing could ring for is written the meeting's link as well."""
+    anyone is rung; a colleague with no PONISTRA open is written the meeting's link as well."""
     data = body(request)
     user = request.user
     people = _people(data.get("people"))
