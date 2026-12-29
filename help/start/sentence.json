@@ -7,7 +7,7 @@
     "search.consent.note"
   ],
   "describes": {
-    "frontend/src/sentence.tsx#useTranslator": "62c3f34a9a16",
+    "frontend/src/sentence.tsx#useTranslator": "c55f86edb28c",
     "frontend/src/sentence.tsx#isSentence": "aaebbd238d29",
     "frontend/src/searchConsent.tsx#SearchConsentDialog": "748ed67927a4",
     "frontend/src/sentence.tsx#translatedQuery": "54f20e25ad79",
