@@ -12,7 +12,7 @@
     "frontend/src/invite.tsx#Rings": "b2f9093ce378",
     "frontend/src/ringing.tsx#Ringing": "2385d282544e",
     "frontend/src/ringing.tsx#useRingTone": "d94f5b3fbb7f",
-    "backend/apps/meetings/views.py#invite": "657a9dea60a3",
+    "backend/apps/meetings/views.py#invite": "f648d42e11b3",
     "backend/apps/meetings/views.py#_rung": "79f7052960db",
     "backend/apps/meetings/views.py#decline": "1e0116a65c61",
     "backend/apps/meetings/rings.py#ring": "80a2bb1cd572",

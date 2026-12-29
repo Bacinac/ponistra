@@ -15,6 +15,7 @@ from apps.mail import sending
 from apps.mail.models import Account
 from apps.meetings import rings
 from apps.meetings.models import Meeting, Ring
+from apps.push.models import Subscription
 from apps.users.models import User
 
 ORIGIN = "https://ponistra.example"
@@ -76,14 +77,21 @@ def test_colleagues_are_rung_and_the_others_are_written_the_link(owner, ana, mon
     answer = invited(
         signed(owner), meeting, "Ana.Kovac@firma.test", "ivo@example.com", "marko@drugi.test"
     )
-    assert answer.json() == {"rung": ["Ana Kovač"], "written": ["marko@drugi.test"]}
-    ((account, message),) = delivered
+    # Ana has no tab open and no browser that takes notifications: she is written the link too.
+    assert answer.json() == {
+        "rung": ["Ana Kovač"],
+        "written": ["marko@drugi.test", "Ana.Kovac@firma.test"],
+    }
+    (account, message), (_, colleague) = delivered
     assert account.address == "ivo@example.com"
     assert (message["Subject"], message["To"]) == (
         "Ivo Bošković vas zove u sastanak",
         "marko@drugi.test",
     )
     assert meeting.link in message.get_body(("plain",)).get_content()
+    assert colleague["To"] == "Ana.Kovac@firma.test"
+    text = colleague.get_body(("plain",)).get_content()
+    assert f"{meeting.link}\n" in text and "?guest=" not in text and "računom" in text
 
     (ringing,) = rings.ringing(ana.pk)
     assert ringing == {
@@ -95,6 +103,25 @@ def test_colleagues_are_rung_and_the_others_are_written_the_link(owner, ana, mon
     }
     assert [(each["name"], each["answer"]) for each in rings.rung(owner.pk)] == [("Ana Kovač", "")]
     assert rings.ringing(owner.pk) == []
+
+
+@pytest.mark.django_db
+def test_a_colleague_ponistra_can_ring_for_is_not_written(owner, ana, monkeypatch):
+    delivered = []
+
+    async def deliver(account, message):
+        delivered.append(message)
+        return [], True
+
+    monkeypatch.setattr(sending, "delivered", deliver)
+    mailbox(owner, "ivo@example.com", default=True)
+    meeting = Meeting.objects.made("Sastanak", owner)
+    monkeypatch.setattr(live, "online", lambda: {ana.pk})
+    assert invited(signed(owner), meeting, "ana@example.com").json()["written"] == []
+    monkeypatch.setattr(live, "online", set)
+    Subscription.objects.create(user=ana, endpoint="https://push.example/1", p256dh=b"k", auth=b"a")
+    assert invited(signed(owner), meeting, "ana@example.com").json()["written"] == []
+    assert delivered == []
 
 
 @pytest.mark.django_db

@@ -8,7 +8,7 @@ You invite the installation's colleagues by ringing them, and others by a link t
 
 1. In the meeting, or before joining a new one, press {t:invite.add}.
 2. In the {t:invite.people} field type the people, as you would a message's recipients.
-3. Press {t:invite.send}. Below the field {t:invite.rung} shows with the names of the colleagues being rung and {t:invite.written} with the addresses of the others.
+3. Press {t:invite.send}. Below the field {t:invite.rung} shows with the names of the colleagues being rung and {t:invite.written} with the addresses of the others. A colleague with no Ponistra open and no device that takes its notifications is also sent the meeting's link by email, which they open with their own account, and appears under both.
 4. You can also send the link yourself: {t:meeting.copyLink} keeps it, and {t:invite.share} sends it through an app of the device, if the device offers that.
 
 ### Who answered

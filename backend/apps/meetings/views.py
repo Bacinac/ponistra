@@ -16,6 +16,7 @@ from apps.calendar import invitations
 from apps.calendar.models import Event
 from apps.chat import conversations
 from apps.chat.models import Conversation, Member
+from apps.collab import live
 from apps.core.api import Refused, api, body
 from apps.core.asyncdb import database, released, waited
 from apps.documents import board_data
@@ -23,6 +24,7 @@ from apps.documents.models import Node
 from apps.documents.views import board_frame, board_page, file_name
 from apps.mail import sending
 from apps.mail.imap import Failed
+from apps.push.models import Subscription
 from apps.users.models import User
 
 from . import helping, livekit, lobby, recordings, rings, rooms, stage
@@ -45,6 +47,18 @@ ASKED = {
     "en": (
         "{name} asks you into a meeting",
         "{name} asks you into a meeting in Ponistra:\n\n{link}\n\nYou need no account to join.\n",
+    ),
+}
+# What a colleague rung reads where nothing of PONISTRA could ring for them: no tab open and no
+# browser that takes its notifications.
+UNREACHED = {
+    "hr": (
+        "{name} vas zove u sastanak",
+        "{name} vas zove u sastanak u Ponistri:\n\n{link}\n\nUđite svojim računom.\n",
+    ),
+    "en": (
+        "{name} asks you into a meeting",
+        "{name} asks you into a meeting in Ponistra:\n\n{link}\n\nSign in with your account.\n",
     ),
 }
 NAME = 200
@@ -208,11 +222,12 @@ def _people(given) -> list:
 
 
 def _asked(user, pk: uuid.UUID, people: list, language: str) -> tuple[Meeting, dict, list]:
-    """The meeting, the colleagues among the people by the address they asked, and those outside
-    the installation each with the link that lets them in, the account they are written from and
-    the language they read."""
+    """The meeting, the colleagues among the people by the address they asked, and those to write
+    to, each with the link that lets them in, the account they are written from and the words
+    they read in their language: everyone outside the installation, and each colleague nothing of
+    PONISTRA could ring for, where the user has an account that sends."""
     found = _found(pk)
-    colleagues, outside = {}, []
+    colleagues, outside, unreached = {}, [], []
     for each in people:
         address = each.addr_spec.lower()
         colleague = User.objects.colleague(address)
@@ -220,18 +235,33 @@ def _asked(user, pk: uuid.UUID, people: list, language: str) -> tuple[Meeting, d
             outside.append(each)
         elif colleague.pk != user.pk:
             colleagues[address] = colleague
-    written = [
-        (
-            each,
-            lobby.asked(found, user, each.display_name, each.addr_spec).link,
-            invitations.writer(
-                user, [each.addr_spec], user.mail_accounts.order_by("-default", "pk")
+            unreached.append(each)
+    accounts = user.mail_accounts.order_by("-default", "pk")
+
+    def written(each, link: str, words: dict):
+        read = invitations.language_for(user.pk, each.addr_spec, language, words)
+        account = invitations.writer(user, [each.addr_spec], accounts)
+        return each, link, account, words[read]
+
+    reached = live.online() | set(
+        Subscription.objects.filter(user__in=colleagues.values()).values_list("user_id", flat=True)
+    )
+    unreached = [each for each in unreached if colleagues[each.addr_spec.lower()].pk not in reached]
+    if not accounts.exists():
+        unreached = []
+    return (
+        found,
+        colleagues,
+        [
+            *(
+                written(
+                    each, lobby.asked(found, user, each.display_name, each.addr_spec).link, ASKED
+                )
+                for each in outside
             ),
-            invitations.language_for(user.pk, each.addr_spec, language, ASKED),
-        )
-        for each in outside
-    ]
-    return found, colleagues, written
+            *(written(each, found.link, UNREACHED) for each in unreached),
+        ],
+    )
 
 
 @transaction.atomic
@@ -245,15 +275,14 @@ def _rung(user, meeting: Meeting, colleagues: list) -> None:
 async def invite(request, pk):
     """Rings the colleagues among the people asked in every PONISTRA they have open, and writes
     each of the others a link of their own that lets them in, from the user's account, before
-    anyone is rung."""
+    anyone is rung; a colleague nothing could ring for is written the meeting's link as well."""
     data = body(request)
     user = request.user
     people = _people(data.get("people"))
     language = data.get("language") if data.get("language") in ASKED else "en"
-    found, colleagues, outside = await database(_asked)(user, pk, people, language)
-    if outside:
-        for address, link, account, read in outside:
-            title, text = ASKED[read]
+    found, colleagues, writing = await database(_asked)(user, pk, people, language)
+    if writing:
+        for address, link, account, (title, text) in writing:
             name = user.get_full_name() or account.name or account.address
             message = sending.composed(
                 account,
@@ -274,7 +303,7 @@ async def invite(request, pk):
     return JsonResponse(
         {
             "rung": sorted(each.get_full_name() or each.email for each in colleagues.values()),
-            "written": [address.addr_spec for address, *_ in outside],
+            "written": [address.addr_spec for address, *_ in writing],
         }
     )
 
