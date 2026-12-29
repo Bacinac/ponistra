@@ -31,7 +31,7 @@ Beside a hit in a document it says where in it the hit is: {t:search.tab}, {t:se
 
 The vault is searched in your browser while it is unlocked, so the server never sees what you look for in it. While it is locked, the warning {t:search.vaultLocked} stands below the hits. Hits in the vault are marked {t:vault.mine} or with the collection's name, and {t:vault.unlock} opens the vault. Help articles show only while the search has no filters. Earlier versions of documents are searched only when you ask for them by the kind filter, and a hit in a version carries {t:version.number} with its number, with {t:version.automatic} or {t:version.restoredFrom}.
 
-On a new page the box is empty, unless you typed into it while the page was loading.
+On a new page the box is empty, unless you typed into it while the page was loading: what you typed stays, and on a page whose list the box filters it filters the list from your next change.
 
 ## Limits
 

@@ -31,7 +31,7 @@ Uz pogodak u dokumentu piše gdje je u njemu: {t:search.tab}, {t:search.section}
 
 Sef se pretražuje u vašem pregledniku dok je otključan, pa poslužitelj ne vidi što u njemu tražite. Kad je zaključan, upozorenje {t:search.vaultLocked} stoji ispod pogodaka. Pogoci u sefu nose oznaku {t:vault.mine} ili naziv zbirke, a {t:vault.unlock} otvara sef. Članci pomoći prikazuju se samo dok pretraga nema filtara. Ranije verzije dokumenata traže se samo kad to zatražite filtrom vrste, a pogodak u verziji nosi {t:version.number} s brojem, uz {t:version.automatic} ili {t:version.restoredFrom}.
 
-Na novoj stranici kutija je prazna, osim ako ste u nju pisali dok se stranica učitavala.
+Na novoj stranici kutija je prazna, osim ako ste u nju pisali dok se stranica učitavala: napisano ostaje, a na stranici čiji popis kutija filtrira filtrira ga od vaše sljedeće promjene.
 
 ## Ograničenja
 

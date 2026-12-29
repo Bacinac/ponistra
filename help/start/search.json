@@ -6,7 +6,7 @@
     "search.label"
   ],
   "describes": {
-    "frontend/src/searchParts.tsx#SearchBox": "517772d60b1b",
+    "frontend/src/searchParts.tsx#SearchBox": "fc2e590f8682",
     "frontend/src/search.tsx#allotted": "93c84dbe1868",
     "frontend/src/search.tsx#placeOf": "5983dc3a6694",
     "frontend/src/search.tsx#useVaultHits": "93525e08b51c",
