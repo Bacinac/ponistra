@@ -13,15 +13,18 @@ export type Asked =
       height: number;
     }
   | { kind: 'update'; options: BackgroundOptions }
-  | { kind: 'shape'; look: Look };
+  | { kind: 'shape'; look: Look }
+  | { kind: 'stop' };
 
-/** What the worker tells the page: the device cannot keep up, or the processing failed. */
-export type Told = { kind: 'strained' } | { kind: 'failed'; message: string };
+/** What the worker tells the page: the device cannot keep up, the processing failed, or it has
+    let go of the camera's stream and its graphics. */
+export type Told = { kind: 'strained' } | { kind: 'failed'; message: string } | { kind: 'stopped' };
 
 const tell = (told: Told) => postMessage(told);
 const failed = (error: Error) => tell({ kind: 'failed', message: error.message });
 
 let shaped: Shaped | undefined;
+const stopping = new AbortController();
 
 async function started(asked: Extract<Asked, { kind: 'start' }>) {
   const shaper = shaperOf(asked.options, () => tell({ kind: 'strained' }), failed);
@@ -32,11 +35,21 @@ async function started(asked: Extract<Asked, { kind: 'start' }>) {
     outputCanvas: new OffscreenCanvas(asked.width, asked.height),
   } as VideoTransformerInitOptions);
   if (!shaper.transformer) throw new Error('The camera’s processing has no stream');
-  await asked.readable.pipeThrough(shaper.transformer).pipeTo(asked.writable);
+  await asked.readable
+    .pipeThrough(shaper.transformer)
+    .pipeTo(asked.writable, { signal: stopping.signal });
+}
+
+async function stopped() {
+  stopping.abort();
+  await shaped?.destroy();
+  tell({ kind: 'stopped' });
 }
 
 addEventListener('message', ({ data }: MessageEvent<Asked>) => {
-  if (data.kind === 'start') started(data).catch(failed);
+  if (data.kind === 'start')
+    started(data).catch((error: Error) => stopping.signal.aborted || failed(error));
   else if (data.kind === 'update') shaped?.update(data.options).catch(failed);
-  else shaped?.shape(data.look);
+  else if (data.kind === 'shape') shaped?.shape(data.look);
+  else stopped().catch(failed);
 });

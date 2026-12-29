@@ -25,6 +25,8 @@ const OFFLOADED =
   typeof MediaStreamTrackProcessor !== 'undefined' &&
   typeof MediaStreamTrackGenerator !== 'undefined';
 
+const STOP_WAIT = 2000;
+
 /** What the camera's processing is changed by while it runs. */
 export interface Shaper {
   shape(look: Look): void;
@@ -51,8 +53,10 @@ class Offloaded implements TrackProcessor<Track.Kind.Video>, Shaper {
       type: 'module',
       name: 'ponistra-camera',
     });
-    worker.onmessage = ({ data }: MessageEvent<Told>) =>
-      data.kind === 'strained' ? this.strained() : this.failed(new Error(data.message));
+    worker.onmessage = ({ data }: MessageEvent<Told>) => {
+      if (data.kind === 'strained') this.strained();
+      else if (data.kind === 'failed') this.failed(new Error(data.message));
+    };
     worker.onerror = (event) => {
       event.preventDefault();
       this.failed(new Error(event.message || 'The camera’s processing stopped'));
@@ -82,8 +86,18 @@ class Offloaded implements TrackProcessor<Track.Kind.Video>, Shaper {
   }
 
   async destroy() {
-    this.worker?.terminate();
+    const worker = this.worker;
     this.worker = undefined;
+    if (worker) {
+      await new Promise<void>((done) => {
+        worker.addEventListener('message', ({ data }: MessageEvent<Told>) => {
+          if (data.kind === 'stopped') done();
+        });
+        worker.postMessage({ kind: 'stop' } satisfies Asked);
+        setTimeout(done, STOP_WAIT);
+      });
+      worker.terminate();
+    }
     this.generator?.stop();
     this.generator = undefined;
     this.processedTrack = undefined;

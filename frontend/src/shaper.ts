@@ -221,7 +221,12 @@ export const shaperOf = (
   failed: (error: Error) => void,
 ) =>
   new Shaped(
-    { ...options, assetPaths: { tasksVisionFileSet: vision, modelAssetPath: segmenterModel } },
+    {
+      ...options,
+      assetPaths: { tasksVisionFileSet: vision, modelAssetPath: segmenterModel },
+      // MediaPipe's GPU delegate in a worker crashes Chromium's renderer when the graphics are busy.
+      ...(typeof document === 'undefined' && { segmenterOptions: { delegate: 'CPU' } }),
+    },
     strained,
     failed,
   );
