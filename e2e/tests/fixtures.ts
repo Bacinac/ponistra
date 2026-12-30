@@ -140,7 +140,7 @@ function segments(mappings: string): [number, number, number][][] {
 const chunks = new Map<string, Promise<Chunk | null>>();
 
 /** The chunk at `url` with its map from the site image (compose.check.yml); null for rolldown's
- * runtime, pdf.js's form sandbox (`pdf/form.ts` imports it as a `?url` asset) and the files a
+ * runtime, Vite's preload helper, pdf.js's form sandbox (imported as a `?url` asset) and files a
  * package fetches as it runs, served as they are from a folder below `assets` (`packaged` in
  * `vite.config.ts`): the scripts without a map, as none of their code comes from a source of ours. */
 function chunk(url: string): Promise<Chunk | null> {
@@ -152,7 +152,12 @@ function chunk(url: string): Promise<Chunk | null> {
       const name = posix.basename(path);
       const file = `/maps/${name}.map`;
       if (!existsSync(file)) {
-        if (name.startsWith('rolldown-runtime-') || name.startsWith('pdf.sandbox.')) return null;
+        if (
+          name.startsWith('rolldown-runtime-') ||
+          /^preload-helper-[\w-]+\.js$/.test(name) ||
+          name.startsWith('pdf.sandbox.')
+        )
+          return null;
         throw new Error(
           `${file} is missing: the maps volume is an earlier build's (docker compose down --volumes)`,
         );

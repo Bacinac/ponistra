@@ -212,6 +212,19 @@ test('whole cells are merged, copied as Word reads them and split again', async 
   context,
 }) => {
   await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  // The selection can be drawn from the outline before the merge can read the rows.
+  const rows = page.waitForEvent('websocket', async (socket) => {
+    if (!socket.url().includes('/api/grids/')) return false;
+    return socket
+      .waitForEvent('framereceived', ({ payload }) => {
+        const message = JSON.parse(String(payload));
+        return message.type === 'rows' && Object.keys(message.at).length === 3;
+      })
+      .then(
+        () => true,
+        () => false,
+      );
+  });
   await page.goto(await newDocument(page, 'Spajanje ćelija'));
   const editor = page.locator('.ProseMirror').first();
   await editor.click();
@@ -224,6 +237,7 @@ test('whole cells are merged, copied as Word reads them and split again', async 
 
   await dragCells(page, table, 'A1', 'B2');
   await expect.poll(() => selectedCells(table)).toEqual(['A1', 'A2', 'B1', 'B2']);
+  await rows;
   await tableCommand(page, 'Spoji ćelije');
   await expect(cells).toHaveCount(6);
   const merged = cellAt(table, 'A1');
@@ -364,7 +378,10 @@ test('a document reads its tables in the language chosen from its menu', async (
   const date = cellAt(page.locator('.ponistra-table'), 'A1');
   await expect(date).toHaveText('15.12.2025');
   const choose = async () => {
-    await page.getByRole('navigation', { name: 'Putanja' }).locator('button[aria-current="page"]').click();
+    await page
+      .getByRole('navigation', { name: 'Putanja' })
+      .locator('button[aria-current="page"]')
+      .click();
     await page.getByRole('menuitem', { name: 'Jezik dokumenta' }).click();
   };
   await choose();
