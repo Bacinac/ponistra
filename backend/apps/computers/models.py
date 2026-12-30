@@ -12,10 +12,11 @@ from django.db.models.functions import Lower
 
 class Computers(models.Manager):
     def managed(self, user):
-        """The computers the user manages."""
+        """The machines with Ponistra OS the user manages. A Linux server with the agent answers
+        none of their API and is its administrators' to see, by the watch it reports into."""
         if not user.is_authenticated or not user.is_active:
             return self.none()
-        return self.filter(managers=user)
+        return self.filter(managers=user).exclude(facts__contains={"mode": "server"})
 
 
 class Computer(models.Model):
