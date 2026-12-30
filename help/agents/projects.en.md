@@ -116,7 +116,9 @@ In {t:workspace.roundHistory}, {t:workspace.favoriteTokens} shows usage for chat
 2. The chat joins the round. If it was in another round, that round's coordinator is told the chat is no longer its own.
 3. The chat and its new coordinator are told of the move as soon as they can read it: once they finish the step they are working on and do not wait for your answer. The chat tells the coordinator its steps and area, and the coordinator leads it like the others and includes it when consolidating.
 
-A coordinator dragged onto another round brings its whole round along: its chats and the coordinator itself become chats of that round, and its round leaves the page. It hands the state of its round to the new coordinator in a message. Two rounds that work in different folders of the project, one of them in a worktree, cannot be joined like this, though a single chat can move between them. No round takes a chat of another project, and nothing moves into or out of a round already sent its consolidation or {t:workspace.push} until it has carried it out.
+You can add a chat to a round while its coordinator has an automatic consolidation command waiting. Ponistra withdraws the command and sends it again when all chats, including the new one, have finished and the coordinator is free. If you requested consolidation or {t:workspace.push} yourself, wait for the coordinator to take the command before adding a chat.
+
+When you drag a coordinator onto another round, it joins that round along with all its chats. The previous round disappears from the list and its coordinator sends a status report to the new coordinator. If the previous coordinator has a consolidation or {t:workspace.push} command waiting, let it take the command first. You can move individual chats between different folders of the same project, but both rounds must work in the same folder to merge. You can only move chats within the same project.
 
 ### Restarting the workspace
 

@@ -116,7 +116,9 @@ U {t:workspace.roundHistory} tablica {t:workspace.favoriteTokens} prikazuje potr
 2. Razgovor ulazi u krug. Ako je bio u drugom krugu, njegov koordinator dobije poruku da razgovor više nije njegov.
 3. Razgovor i novi koordinator dobiju poruku o premještanju čim ih mogu pročitati: kad završe korak na kojem rade i ne čekaju vaš odgovor. Razgovor javi koordinatoru svoje korake i područje, a koordinator ga vodi kao ostale i uključuje u objedinjavanje.
 
-Koordinator povučen na drugi krug donosi cijeli svoj krug: njegovi razgovori i on sam postaju razgovori tog kruga, a njegov krug nestaje sa stranice. On novom koordinatoru porukom preda stanje svog kruga. Dva kruga koji rade u različitim mapama projekta, jedan od njih u worktreeju, ne mogu se tako spojiti, ali pojedini razgovor može prijeći iz jednog u drugi. Razgovor drugog projekta nijedan krug ne prima, a krugu kojem je već poslano objedinjavanje ili {t:workspace.push} ništa se ne premješta dok je ne izvrši.
+Ako koordinator još nije preuzeo automatsku naredbu za objedinjavanje, možete dodati razgovor u njegov krug. Ponistra tada povlači naredbu i ponovno je šalje kad svi razgovori, uključujući novi, završe i koordinator bude slobodan. Ako ste sami poslali naredbu za objedinjavanje ili {t:workspace.push}, pričekajte da je koordinator preuzme prije dodavanja razgovora.
+
+Kad povučete koordinatora na drugi krug, on i svi njegovi razgovori prelaze u taj krug. Prethodni krug nestaje s popisa, a njegov koordinator novom koordinatoru šalje izvješće o stanju. Ako prethodni koordinator još nije preuzeo naredbu za objedinjavanje ili {t:workspace.push}, pričekajte da je preuzme. Između različitih mapa istog projekta možete premještati pojedine razgovore, ali za spajanje cijelih krugova oba moraju raditi u istoj mapi. Razgovore možete premještati samo unutar istog projekta.
 
 ### Restart radnog prostora
 
