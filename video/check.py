@@ -4,6 +4,7 @@ from time import perf_counter
 
 import numpy as np
 import openvino as ov
+
 from camera import SIDE, mask, model
 
 y, x = np.indices((SIDE, SIDE))

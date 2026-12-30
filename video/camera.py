@@ -10,6 +10,7 @@ import openvino as ov
 from openvino import opset13 as op
 from openvino.frontend import ConversionExtension, FrontEndManager
 
+log = logging.getLogger(__name__)
 SIDE = 256
 SIZE = SIDE * SIDE * 3
 MODEL = Path(__file__).with_name("selfie_segmenter.tflite")
@@ -95,7 +96,7 @@ class Video(HTTPServer):
         self.compiled = core.compile_model(model(), "GPU", {"INFERENCE_PRECISION_HINT": "f32"})
         mask(self.compiled, bytes(SIZE))
         self.compute = Compute()
-        logging.info("Ready on %s", self.device)
+        log.info("Ready on %s", self.device)
         super().__init__(("", 8080), Frame)
 
 
@@ -126,8 +127,8 @@ class Frame(BaseHTTPRequestHandler):
         started = perf_counter()
         try:
             result = mask(self.server.compiled, rgb)
-        except ValueError, RuntimeError:
-            logging.exception("GPU processing failed")
+        except (ValueError, RuntimeError):
+            log.exception("GPU processing failed")
             return self.send_error(503)
         self.answer(result, perf_counter() - started)
 
