@@ -323,6 +323,20 @@ def test_a_round_whose_chats_report_again_consolidates_again(owner):
     assert Command.objects.count() == 2
 
 
+def test_a_moved_chat_finishes_between_two_updates_and_consolidation_is_reissued_once(owner):
+    changed()
+    owner.projects = listed(done(CHAT))
+    changed()
+    command = Command.objects.get()
+    command.state = Command.State.FAILED
+    command.error = "cancelled"
+    command.save()
+    owner.projects = listed(done(CHAT), done(OTHER, at="2099-11-11T17:30:00Z"))
+    changed()
+    changed()
+    assert Command.objects.exclude(pk=command.pk).get().text == AUTO
+
+
 def test_a_round_asked_before_its_state_was_kept_is_not_asked_again(owner):
     changed()
     Command.objects.create(kind=Command.Kind.CONSOLIDATE, round=ROUND, text=AUTO, auto=True)

@@ -52,10 +52,15 @@ def _tag(key: str) -> str:
     return push.topic("code", uuid.uuid5(uuid.NAMESPACE_URL, key))
 
 
+def _last_report(round: dict) -> str | None:
+    times = (chat["report"]["at"] for chat in round["chats"] if chat.get("report"))
+    return max(times, default=None)
+
+
 def compared(before: dict, projects: list[dict]) -> tuple[dict, list[tuple[dict, str]]]:
     """What the workspace shows now, and the notices, each with its tag, for what changed since it
     showed `before`."""
-    shown = {"waiting": {}, "ready": [], "rounds": {}, "failed": {}, "heard": {}}
+    shown = {"waiting": {}, "ready": {}, "rounds": {}, "failed": {}, "heard": {}}
     told = []
     for project in projects:
         name = project.get("name")
@@ -91,7 +96,7 @@ def compared(before: dict, projects: list[dict]) -> tuple[dict, list[tuple[dict,
                     }
                     told.append((event, _tag(coordinator["id"])))
             if round.get("finished"):
-                shown["ready"].append(round["id"])
+                shown["ready"][round["id"]] = _last_report(round)
                 if round["id"] not in before.get("ready", []):
                     event = {"event": "ready", "project": name, "round": round["id"]}
                     told.append((event, _tag(round["id"])))
@@ -105,6 +110,14 @@ def compared(before: dict, projects: list[dict]) -> tuple[dict, list[tuple[dict,
     for round, name in before.get("rounds", {}).items():
         if round not in shown["rounds"]:
             told.append(({"event": "consolidated", "project": name, "round": round}, _tag(round)))
+    # A newly joined chat may already have finished between two observations.
+    previous = before.get("ready", {})
+    shown["consolidating"] = [
+        key
+        for key, at in shown["ready"].items()
+        if key in before.get("consolidating", [])
+        and (not isinstance(previous, dict) or previous.get(key) == at)
+    ]
     return shown, told
 
 
@@ -157,10 +170,10 @@ def due(before: dict, projects: list[dict]) -> list[dict]:
 def _consolidated(round: dict) -> bool:
     """Whether the round was asked to consolidate after its chats last reported, which the state
     seen before may not know."""
-    ats = [chat["report"]["at"] for chat in round["chats"] if chat.get("report")]
+    at = _last_report(round)
     since = Command.objects.filter(kind=Command.Kind.CONSOLIDATE, round=round["id"])
-    if ats:
-        since = since.filter(created_at__gte=datetime.fromisoformat(max(ats)))
+    if at:
+        since = since.filter(created_at__gte=datetime.fromisoformat(at))
     return since.exists()
 
 
@@ -187,13 +200,11 @@ def told() -> None:
             shown, news = compared(before, listed["projects"])
             shown["limits"], over = limited(before, listed.get("usage"))
             news += over
-            rounds = [] if first else due(before, listed["projects"])
-            shown["consolidating"] = (
-                shown["ready"]
-                if first
-                else [round for round in before.get("consolidating", []) if round in shown["ready"]]
-                + [round["id"] for round in rounds]
-            )
+            rounds = [] if first else due(shown, listed["projects"])
+            if first:
+                shown["consolidating"] = list(shown["ready"])
+            else:
+                shown["consolidating"].extend(round["id"] for round in rounds)
             seen.shown = shown
             seen.save()
             if first:

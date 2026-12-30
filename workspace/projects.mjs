@@ -1075,9 +1075,8 @@ const heardOf = (id, lines) => {
 };
 
 // The word a round's coordinator was asked and has not yet been sent, while it works in a terminal.
-const wordOf = (round, pending) =>
-  pending.find((command) => command.round === round && Object.hasOwn(ASKED, command.kind))?.text ??
-  null;
+const requestOf = (round, pending) =>
+  pending.find((command) => command.round === round && Object.hasOwn(ASKED, command.kind));
 
 // A chat of a round at rest says through its report whether its task is done or waits on its
 // owner, whichever engine runs it, as only the chat knows (SA8); what it reported before it went
@@ -1136,7 +1135,7 @@ const roundsOf = (live, pending) =>
       auto: round.auto !== false,
       assignments: round.assignments ?? [],
       favorite: round.favorite,
-      asked: wordOf(id, pending),
+      asked: requestOf(id, pending)?.text ?? null,
       finished:
         Boolean(round.started) &&
         chats.length > 0 &&
@@ -1705,7 +1704,8 @@ const moved = (session, target, live) => {
   if (round.coordinator === session || round.chats.some((chat) => chat?.sessionId === session))
     throw new Refusal(409, 'same_round');
   const pending = deferred();
-  if (wordOf(target, pending)) throw new Refusal(409, 'asked');
+  const queued = requestOf(target, pending);
+  if (queued && !(queued.auto && queued.kind === 'consolidate')) throw new Refusal(409, 'asked');
   const open = roundFiles().filter((each) => !each.round.closed && each.id !== target);
   const led = open.find((each) => each.round.coordinator === session);
   const from = open.find((each) => each.round.chats.some((chat) => chat?.sessionId === session));
@@ -1728,7 +1728,7 @@ const moved = (session, target, live) => {
   if (led) {
     // Its chats not yet begun would begin in this round's folder, on another branch than theirs.
     if (led.round.folder !== round.folder) throw new Refusal(409, 'other_project');
-    if (wordOf(led.id, pending)) throw new Refusal(409, 'asked');
+    if (requestOf(led.id, pending)) throw new Refusal(409, 'asked');
     const brought = led.round.chats.map((chat) =>
       chat?.sessionId || typeof chat?.prompt !== 'string'
         ? chat
@@ -1783,6 +1783,7 @@ const moved = (session, target, live) => {
     );
   }
   writeJson(file, { ...round, chats, tell: told });
+  if (queued) settle(queued, 'failed', 'cancelled');
   return round.folder;
 };
 
@@ -3243,7 +3244,7 @@ const carriedOut = async (given) => {
       writeJson(file, round);
       command = { ...command, text, state: 'done' };
     } else {
-      if (wordOf(given.round, deferred())) throw new Refusal(409, 'asked');
+      if (requestOf(given.round, deferred())) throw new Refusal(409, 'asked');
       command = { ...command, session: round.coordinator, text: text || ASKED[kind] };
       if (!command.auto) undone(round.coordinator);
     }

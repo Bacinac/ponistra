@@ -704,6 +704,58 @@ test('a round in a worktree stands under its project alone, with its coordinator
   rmSync(file);
 });
 
+test('moving a chat withdraws only an automatic consolidation still waiting for its coordinator', async () => {
+  const post = (id, fields) => asked('POST', 'commands', { id, ...fields });
+  const chat = async (id, text) => {
+    const { session } = (await post(id, { kind: 'chat', folder: FOLDER, text })).body;
+    await until(() => saidTo(session).length && markOf(session));
+    return session;
+  };
+  const coordinator = await chat(410, 'work long on this');
+  const member = await chat(411, 'first task');
+  const session = await chat(412, 'new task');
+  const round = 'joining';
+  const file = join(ROUNDS, round + '.json');
+  const at = new Date().toISOString();
+  writeFileSync(
+    file,
+    JSON.stringify({
+      round,
+      folder: FOLDER,
+      coordinator,
+      created: at,
+      started: at,
+      named: at,
+      chats: [{ sessionId: member, report: { state: 'done', at, text: 'finished' } }],
+    }),
+  );
+  const automatic = { kind: 'consolidate', round, auto: true, text: 'objedini sam od sebe' };
+  assert.equal((await post(413, automatic)).body.state, 'sent');
+  const move = { kind: 'move', round, session };
+  assert.equal((await post(414, { ...move, session: member })).body.error, 'same_round');
+  assert.equal(readJson(join(COMMANDS, '413.json')).state, 'sent');
+  assert.equal((await post(415, move)).body.state, 'done');
+  const withdrawn = readJson(join(COMMANDS, '413.json'));
+  assert.deepEqual([withdrawn.state, withdrawn.error], ['failed', 'cancelled']);
+  const listed = async () =>
+    (await asked('GET', 'projects')).body.projects
+      .flatMap((project) => project.rounds)
+      .find((each) => each.id === round);
+  const joined = await listed();
+  assert.equal(joined.asked, null);
+  assert.equal(joined.finished, false);
+  assert.equal(joined.chats.at(-1).id, session);
+  await post(416, { kind: 'say', session: coordinator, text: 'continue' });
+  await until(() => saidTo(session).some((text) => text.includes(round)));
+  assert.equal(saidTo(coordinator).includes(automatic.text), false);
+  await asked('POST', 'agents/report', { caller: markOf(session), state: 'done', text: 'ready' });
+  await until(async () => (await listed()).finished);
+  await post(417, automatic);
+  await until(() => saidTo(coordinator).includes(automatic.text));
+  assert.equal(saidTo(coordinator).filter((text) => text === automatic.text).length, 1);
+  rmSync(file);
+});
+
 test('the engines are listed with their state, and one not installed or unknown is refused by name', async () => {
   const listed = (await asked('GET', 'projects')).body;
   assert.deepEqual(
