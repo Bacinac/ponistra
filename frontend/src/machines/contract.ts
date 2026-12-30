@@ -344,6 +344,28 @@ export interface RestartStanding {
   reasons: RestartReason[];
 }
 
+export interface GPUConsumer {
+  guest: string;
+  container: string;
+  name: string;
+  pid: number;
+  process: string;
+  shared: boolean;
+  values: Record<string, number>;
+}
+
+/**
+ * GPUCard keeps the physical counters separate from sums of observed DRM clients.
+ * Short-lived clients may disappear between scans.
+ */
+export interface GPUCard {
+  pci: string;
+  at: string;
+  total?: Record<string, number>;
+  observed?: Record<string, number>;
+  consumers: GPUConsumer[];
+}
+
 /**
  * Values over one interval. The waits are PSI: the share of time, in percent, in which some
  * task (wait) or every task (stall) waited for the resource; a guest's are its own cgroup's.
@@ -416,6 +438,7 @@ export interface PressureCause {
 }
 
 export interface PressureNow {
+  gpus?: GPUCard[];
   at: string;
   machine: Values;
   /** Guests are sorted by their largest share, the heaviest first. */

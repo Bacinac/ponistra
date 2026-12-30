@@ -13,6 +13,7 @@ import {
   useStandbys,
 } from './api';
 import type { Guest } from './contract';
+import { Graphics } from './Graphics';
 import { Load } from './Load';
 import { machinePoints } from './points';
 import { shown as shownAs } from './names';
@@ -48,6 +49,7 @@ export function Overview() {
                 )}
               </Sampled>
             </section>
+            <Graphics />
             {os.variant === 'base' && <DownGuests />}
           </>
         )}

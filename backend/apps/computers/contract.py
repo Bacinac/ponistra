@@ -340,6 +340,24 @@ class RestartStanding(TypedDict):
     reasons: list[RestartReason]
 
 
+class GPUConsumer(TypedDict):
+    guest: str
+    container: str
+    name: str
+    pid: int
+    process: str
+    shared: bool
+    values: dict[str, float]
+
+
+class GPUCard(TypedDict):
+    pci: str
+    at: str
+    total: NotRequired[dict[str, float]]
+    observed: NotRequired[dict[str, float]]
+    consumers: list[GPUConsumer]
+
+
 class Values(TypedDict):
     cpu_wait: float
     memory_wait: float
@@ -399,6 +417,7 @@ class PressureCause(TypedDict):
 
 
 class PressureNow(TypedDict):
+    gpus: NotRequired[list[GPUCard]]
     at: str
     machine: Values
     guests: list[GuestNow]

@@ -32,6 +32,7 @@ import { GuestNetwork } from './GuestNetwork';
 import { GuestSettings, UpdatesState } from './GuestSettings';
 import { GuestStorage } from './GuestStorage';
 import { GuestRename, GuestStatus } from './Guests';
+import { Graphics } from './Graphics';
 import { Load } from './Load';
 import { guestPoints } from './points';
 import { shown } from './names';
@@ -296,6 +297,7 @@ function GuestParts({ guest }: { guest: GuestData }) {
         )}
       </section>
       {running && <GuestLoad guest={guest} />}
+      {running && <Graphics guest={guest.name} />}
       <Tabs
         label={shown(guest)}
         tabs={[
