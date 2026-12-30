@@ -24,7 +24,7 @@ Pozadina iza vas, praćenje lica, popravak slabog osvjetljenja i obrada zvuka mi
 
 ## Kako radi
 
-Sliku i zvuk obrađuje vaš preglednik, na vašem uređaju, prije nego što ih pošalje. Drugi sudionici i snimka sastanka dobivaju već obrađenu sliku. Model koji odvaja osobu od pozadine i model koji traži lice dolaze s vaše instalacije Ponistre, ne s vanjskih poslužitelja.
+Prema zadanim postavkama sliku i zvuk obrađuje vaš preglednik, na vašem uređaju, prije nego što ih pošalje. Drugi sudionici i snimka sastanka dobivaju već obrađenu sliku. Model koji odvaja osobu od pozadine i model koji traži lice dolaze s vaše instalacije Ponistre, ne s vanjskih poslužitelja.
 
 Izbor obrade pamti vaš račun, pa vrijedi na svakom uređaju na kojem se prijavite. Kameru, mikrofon i zvučnik koje ste odabrali pamti svaki uređaj za sebe, jer drugi uređaj ima druge. Gost nema račun, pa njegov izbor pamti preglednik u kojem je ušao.
 
@@ -34,14 +34,18 @@ Vlastitu sliku preglednik prije slanja smanji na najviše 1920 × 1080 točaka i
 
 Zvuk obrađuje sam preglednik. Promjena prekidača odmah vrijedi za mikrofon u sastanku. Isključen mikrofon ostaje isključen.
 
-Ako uređaj ne stiže obraditi sliku u vremenu između dvije slike kamere, Ponistra najprije isključi pozadinu i javi {t:meeting.strainedBackground} Ako ni to nije dovoljno, isključi svu obradu i javi {t:meeting.strainedAll} Slika tada ide bez obrade, a vaš izbor ostaje zapamćen.
+Ako obrada traje dulje, Ponistra javlja {t:meeting.strained} Pozadina ostaje uključena. Ako obrada ne uspije, kamera prestaje slati nove slike dok obrada ponovno ne proradi ili dok ne isključite efekt.
+
+Ako instalacija nudi grafičku karticu, prijavljeni sudionik može pod {t:meeting.devices} i {t:meeting.background} odabrati {t:meeting.serverCamera}. Dok je pozadina uključena, preglednik šalje nezamućene slike veličine 256 × 256 točaka vašoj instalaciji. Poslužitelj vraća masku osobe za svaku sliku. Slike i maske se ne pohranjuju. Izbor vrijedi za jedan poziv i možete ga isključiti u svakom trenutku.
+
+U izborniku {t:meeting.devices} vidite uređaj koji obrađuje sliku i prosječno vrijeme po slici u milisekundama. Vrijeme obrade na poslužitelju prikazuje se zasebno. Tijekom poziva vidite i kodek za slanje te podatke o kodiranju koje daje preglednik. Oznaka {t:meeting.efficient} znači da preglednik prijavljuje malu potrošnju pri kodiranju. Postotak uz naziv Ponistra pokazuje zauzeće najopterećenije računske ili grafičke jedinice koje stvara servis za pozadinu.
 
 ## Ograničenja
 
 - Gost ne može učitati vlastitu sliku.
 - Vlastita slika može biti PNG, JPEG, WebP, GIF ili AVIF. Datoteka koja nije slika se odbija ({t:error.not_a_photo}).
 - Preglednik koji ne može obrađivati sliku kamere nudi pozadinu, lice i osvjetljenje onemogućene, s napomenom {t:meeting.unshapeable} Zvuk se i tada bira.
-- Kad obrada ne uspije, ispod slike piše {t:meeting.shapingFailed} i razlog. {t:meeting.retry} pokušava ponovno, kao i nakon isključivanja zbog opterećenja.
+- Kad obrada ne uspije, ispod slike piše {t:meeting.shapingFailed} i razlog. {t:meeting.retry} pokušava ponovno.
 - Obrada slike troši procesor i grafičku karticu. Na slabijem uređaju odaberite {t:meeting.background.soft} umjesto slike ili isključite {t:meeting.framing}.
 
 ## Povezano

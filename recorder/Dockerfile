@@ -14,3 +14,5 @@ COPY --from=build /recorder /recorder
 COPY --from=build --chown=nonroot:nonroot /recordings /recordings
 EXPOSE 8080
 ENTRYPOINT ["/recorder"]
+COPY --from=build /go/pkg/mod/github.com/bluenviron/mediacommon/v2@*/LICENSE /licenses/mediacommon
+COPY --from=build /go/pkg/mod/github.com/abema/go-mp4@*/LICENSE /licenses/go-mp4

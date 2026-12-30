@@ -1,5 +1,5 @@
 import type { BackgroundOptions, VideoTransformerInitOptions } from '@livekit/track-processors';
-import { type Look, type Shaped, shaperOf } from './shaper';
+import { type Look, Shaped, type Timing } from './shaper';
 
 /** What the page asks of the camera's processing in its worker. */
 export type Asked =
@@ -18,7 +18,8 @@ export type Asked =
 
 /** What the worker tells the page: the device cannot keep up, the processing failed, or it has
     let go of the camera's stream and its graphics. */
-export type Told = { kind: 'strained' } | { kind: 'failed'; message: string } | { kind: 'stopped' };
+export type Told =
+  { kind: 'timing'; timing: Timing } | { kind: 'failed'; message: string } | { kind: 'stopped' };
 
 const tell = (told: Told) => postMessage(told);
 const failed = (error: Error) => tell({ kind: 'failed', message: error.message });
@@ -27,7 +28,12 @@ let shaped: Shaped | undefined;
 const stopping = new AbortController();
 
 async function started(asked: Extract<Asked, { kind: 'start' }>) {
-  const shaper = shaperOf(asked.options, () => tell({ kind: 'strained' }), failed);
+  const shaper = new Shaped(
+    asked.options,
+    'CPU',
+    (timing) => tell({ kind: 'timing', timing }),
+    failed,
+  );
   shaped = shaper;
   shaper.shape(asked.look);
   // No element in a worker: the frames come by the stream alone.

@@ -24,7 +24,7 @@ A meeting is recorded into a folder in your documents, each participant as a fil
 
 ## How it works
 
-The recorder joins the meeting as an invisible participant and writes each participant's sound and picture as they were sent, without encoding them again: microphone, camera, screen and screen sound, each into a WebM file of its own. If someone turns their camera on twice, there are two files.
+The recorder joins the meeting as an invisible participant and writes each participant's sound and picture as they were sent, without encoding them again: microphone, camera, screen and screen sound, each into a separate file. If someone turns their camera on twice, there are two files.
 
 Once it ends, a job in the background saves the recording into a new folder at the top of the documents of the person who started it, named after the meeting and the time it started. The files carry the participant's name and the source, for example "Ana Horvat – camera". Colleagues from the installation who were in the meeting can read the folder.
 
@@ -34,7 +34,7 @@ The recorder keeps the files until they are saved into the tree and the minutes 
 
 ## Limits
 
-- Pictures sent as VP8 and sound as Opus are recorded, as browsers send them. Anything else is skipped.
+- The recorder saves H.264 video as MP4 and VP8 video and Opus sound as WebM. Other codecs are skipped.
 - A guest does not start or stop a recording and does not see the recordings.
 - A meeting has one recording at a time. If someone else starts one at the same moment: {t:error.already_recording}
 - Only someone in the call starts and stops the recording. Anyone else gets the message {t:error.not_in_call}

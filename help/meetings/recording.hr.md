@@ -24,7 +24,7 @@ Sastanak se snima u mapu u vašim dokumentima, svaki sudionik kao zasebna datote
 
 ## Kako radi
 
-Snimač ulazi u sastanak kao nevidljivi sudionik i zapisuje zvuk i sliku svakog sudionika onako kako su poslani, bez ponovnog kodiranja: mikrofon, kameru, zaslon i zvuk zaslona, svaki u svoju WebM datoteku. Uključi li netko kameru dvaput, nastaju dvije datoteke.
+Snimač ulazi u sastanak kao nevidljivi sudionik i zapisuje zvuk i sliku svakog sudionika onako kako su poslani, bez ponovnog kodiranja: mikrofon, kameru, zaslon i zvuk zaslona, svaki u svoju datoteku. Uključi li netko kameru dvaput, nastaju dvije datoteke.
 
 Nakon kraja posao u pozadini sprema snimku u novu mapu na vrhu dokumenata osobe koja je pokrenula snimanje, s nazivom sastanka i vremenom početka. Datoteke nose ime sudionika i izvor, na primjer „Ana Horvat – kamera”. Kolege iz instalacije koji su bili u sastanku mapu mogu čitati.
 
@@ -34,7 +34,7 @@ Snimač čuva datoteke dok se ne spreme u stablo i dok zapisnik ne bude napisan,
 
 ## Ograničenja
 
-- Snima se slika poslana u VP8 i zvuk u Opusu, kako ih šalju preglednici. Ostalo se preskače.
+- Snimač sprema video u H.264 kao MP4, a video u VP8 i zvuk u Opusu kao WebM. Ostale kodeke preskače.
 - Gost ne pokreće ni ne zaustavlja snimanje i ne vidi snimke.
 - Sastanak istodobno ima jedno snimanje. Pokrene li ga netko drugi u isto vrijeme: {t:error.already_recording}
 - Snimanje pokreće i zaustavlja samo netko tko je u pozivu. Ostali dobivaju poruku {t:error.not_in_call}

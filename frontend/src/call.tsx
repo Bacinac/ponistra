@@ -53,7 +53,7 @@ import { OwnShare, ShareMenu, SharedTabs } from './screenSharing';
 import { sharedAs, type Surface, useFloating } from './screenShare';
 import { useHeldRelease } from './release';
 import { errorMessage } from './tree';
-import { CAMERA, ROOM_VIDEO } from './videoQuality';
+import { CAMERA, ROOM_VIDEO, videoCodec } from './videoQuality';
 import { Button, IconButton, Input, LinkButton, Wide } from './controls';
 import { useFilePicker } from './upload';
 
@@ -141,10 +141,13 @@ export default function Call({
   const [room, setRoom] = useState<Room | null>(null);
   const [stage, setStage] = useState<Stage>('before');
   const look = useLook(!!guest);
-  const [notice, setNotice] = useState<ShapingState>({ dropped: null, error: null });
-  const [shaping] = useState(() => new Shaping(look.choices, look.own, setNotice));
+  const [notice, setNotice] = useState<ShapingState>({ error: null });
+  const [shaping] = useState(() => new Shaping(look.choices, look.own, setNotice, !guest));
   const chosen = JSON.stringify(look.choices);
-  useEffect(() => shaping.choose(JSON.parse(chosen), look.own), [shaping, chosen, look.own]);
+  useEffect(
+    () => shaping.choose(JSON.parse(chosen), look.own, look.server),
+    [shaping, chosen, look.own, look.server],
+  );
 
   // The browser processes the sound of a microphone as it is taken, so a changed choice takes it
   // anew; one turned on later in the call is taken with the choice as it is then.
@@ -159,8 +162,7 @@ export default function Call({
       ? (room.localParticipant.getTrackPublication(Track.Source.Microphone)?.track as
           LocalAudioTrack | undefined)
       : own?.audio;
-    if (microphone)
-      void resound(microphone, given).catch((error: Error) => setNotice({ dropped: null, error }));
+    if (microphone) void resound(microphone, given).catch((error: Error) => setNotice({ error }));
   });
 
   const takeFirst = useEffectEvent(() => taken(look.choices));
@@ -192,8 +194,10 @@ export default function Call({
         ? await guest.enter()
         : await postJson<Joining>(`/api/meetings/${id}/join`);
       // What was turned off before joining is turned on later as a new track of the device chosen.
+      if (own?.video && !own.video.isMuted) await shaping.prepare(own.video);
       const made = new Room({
         ...ROOM_VIDEO,
+        publishDefaults: { ...ROOM_VIDEO.publishDefaults, videoCodec: await videoCodec() },
         audioCaptureDefaults: { deviceId: await own?.audio?.getDeviceId(false), ...sound },
         audioOutput: { deviceId: keptDevice('audiooutput')?.ideal },
         videoCaptureDefaults: {
@@ -246,7 +250,7 @@ export default function Call({
         look={look}
         shaping={shaping}
         notice={notice}
-        onFailed={(error) => setNotice({ dropped: null, error })}
+        onFailed={(error) => setNotice({ error })}
       />
     ) : (
       <MemberInside
@@ -255,7 +259,7 @@ export default function Call({
         look={look}
         shaping={shaping}
         notice={notice}
-        onFailed={(error) => setNotice({ dropped: null, error })}
+        onFailed={(error) => setNotice({ error })}
       />
     );
   if (stage === 'left' || stage === 'dropped') {
@@ -265,6 +269,7 @@ export default function Call({
         dropped={stage === 'dropped'}
         guest={!!guest}
         onJoin={async () => {
+          look.processOn?.();
           const again = await taken(look.choices);
           setOwn(again);
           setStage('before');
@@ -282,7 +287,7 @@ export default function Call({
       look={look}
       shaping={shaping}
       notice={notice}
-      onFailed={(error) => setNotice({ dropped: null, error })}
+      onFailed={(error) => setNotice({ error })}
       joining={join.isPending}
       failed={join.error}
       onJoin={() => join.mutate()}
@@ -373,6 +378,8 @@ function Before({
           />
           {own && (
             <Devices
+              timing={notice.timing}
+              video={own.video}
               active={(kind) =>
                 kind === 'videoinput'
                   ? own.video?.mediaStreamTrack.getSettings().deviceId
@@ -565,6 +572,23 @@ function Inside({
     void enable.catch((error: Error) => {
       if (error.name !== 'NotAllowedError') throw error;
     });
+  const switchCamera = async () => {
+    if (camera) {
+      await local.unpublishTrack(camera, true);
+      return;
+    }
+    const video = await createLocalVideoTrack({
+      resolution: CAMERA,
+      deviceId: keptDevice('videoinput'),
+    });
+    try {
+      await shaping.prepare(video);
+      await local.publishTrack(video);
+    } catch (error) {
+      video.stop();
+      throw error;
+    }
+  };
   const canShare = !!navigator.mediaDevices?.getDisplayMedia;
   const floating = useFloating(local.isScreenShareEnabled);
   const shareAs = (surface: Surface) =>
@@ -719,7 +743,7 @@ function Inside({
         />
         <Switch
           on={local.isCameraEnabled}
-          onClick={() => switched(local.setCameraEnabled(!local.isCameraEnabled))}
+          onClick={() => void switchCamera().catch(onFailed)}
           onIcon={Video}
           offIcon={VideoOff}
           onLabel="meeting.cameraOff"
@@ -750,6 +774,8 @@ function Inside({
           }}
         />
         <Devices
+          timing={notice.timing}
+          video={camera}
           active={(kind) => room.getActiveDevice(kind)}
           onChoose={(kind, device) => {
             keepDevice(kind, device);
@@ -966,12 +992,16 @@ function Switch({
 /** The devices to choose from. A browser names them only once the page may use them, so the
     menu waits for the own tracks and is left out while none is named. */
 function Devices({
+  timing,
+  video,
   active,
   onChoose,
   speakers,
   look,
   onFailed,
 }: {
+  timing?: ShapingState['timing'];
+  video?: LocalVideoTrack;
   active: (kind: Kind) => string | undefined;
   onChoose: (kind: Kind, device: string) => void;
   speakers: boolean;
@@ -1023,7 +1053,7 @@ function Devices({
             />
           </MenuSub>
         ))}
-        <LookItems look={look} onPick={picker.open} />
+        <LookItems timing={timing} video={video} look={look} onPick={picker.open} />
       </Menu>
     </>
   );

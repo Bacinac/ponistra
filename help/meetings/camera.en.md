@@ -24,7 +24,7 @@ The background behind you, following your face, fixing poor light and processing
 
 ## How it works
 
-Your browser processes the picture and sound, on your device, before sending them. The other participants and the meeting's recording get the picture already processed. The model that tells a person from the background and the model that looks for a face come from your Ponistra installation, not from outside servers.
+By default your browser processes the picture and sound, on your device, before sending them. The other participants and the meeting's recording get the picture already processed. The model that tells a person from the background and the model that looks for a face come from your Ponistra installation, not from outside servers.
 
 Your account keeps the processing you choose, so it holds on every device you sign in on. The camera, microphone and speaker you choose are kept by each device for itself, as another device has others. A guest has no account, so the browser they joined in keeps their choice.
 
@@ -34,14 +34,18 @@ The browser shrinks a picture of your own to at most 1920 × 1080 pixels before 
 
 The browser itself processes the sound. A changed switch holds at once for the microphone in the meeting. A muted microphone stays muted.
 
-If the device cannot process a picture in the time between two pictures of the camera, Ponistra first turns the background off and says {t:meeting.strainedBackground} If that is not enough, it turns all processing off and says {t:meeting.strainedAll} The picture then goes unprocessed, and your choice stays kept.
+If the device needs more time, Ponistra shows {t:meeting.strained} The background stays on. If processing fails, the camera stops sending new pictures until processing works again or you turn off the effect.
+
+When the installation offers a GPU, a signed-in participant can choose {t:meeting.serverCamera} under {t:meeting.devices} and {t:meeting.background}. With a background in use, the browser sends unblurred 256 × 256 pictures to this installation. The server returns a mask for each picture and keeps neither. This choice lasts for one call. You can turn it off at any time.
+
+{t:meeting.devices} shows the processing device and average time per frame in milliseconds. Server processing time is shown separately. During a call you can also see the outgoing codec and the encoder information the browser provides. {t:meeting.efficient} means the browser reports low power use for the encoder. The percentage beside Ponistra shows the background service’s use of its busiest compute or render engine.
 
 ## Limits
 
 - A guest cannot upload a picture of their own.
 - A picture of your own can be PNG, JPEG, WebP, GIF or AVIF. A file that is not a picture is refused ({t:error.not_a_photo}).
 - A browser that cannot process the camera's picture offers the background, the face and the light turned off, with the note {t:meeting.unshapeable} Sound is chosen even then.
-- When processing fails, below the picture it says {t:meeting.shapingFailed} and the reason. {t:meeting.retry} tries again, as it does after processing was turned off for the load.
+- When processing fails, below the picture it says {t:meeting.shapingFailed} and the reason. {t:meeting.retry} tries again.
 - Processing the picture uses the processor and the graphics card. On a weaker device choose {t:meeting.background.soft} instead of a picture, or turn off {t:meeting.framing}.
 
 ## Related

@@ -814,3 +814,44 @@ test('the camera’s background, framing and light and the sound’s processing 
   await expect.poll(async () => lightWall(await meanColour(own))).toBe(false);
   await app.context().close();
 });
+
+test('the server receives camera pictures only with per-call permission and a failed mask stops the stream', async ({
+  page,
+}) => {
+  test.slow();
+  let frames = 0;
+  let broken = false;
+  await page.context().route('**/api/meetings/camera', async (route) => {
+    if (route.request().method() === 'GET') return route.fulfill({ json: { gpu: 'Test GPU' } });
+    expect(route.request().headers()['content-type']).toBe('image/jpeg');
+    expect(route.request().headers()['x-csrftoken']).toBeTruthy();
+    frames++;
+    await route.fulfill({
+      body: Buffer.alloc(broken ? 0 : 256 * 256),
+      contentType: 'application/octet-stream',
+      headers: { 'X-Compute-Ms': '3' },
+    });
+  });
+  await module(page, 'Razgovori');
+  const meeting = await meetingNow(page);
+  await chosen(meeting, 'Pozadina', 'Svijetli zid');
+  const preview = meeting.locator('video');
+  await expect.poll(async () => lightWall(await meanColour(preview)), { timeout: 30_000 }).toBe(true);
+  expect(frames).toBe(0);
+  const permission = async (window: Page) => {
+    await window.getByRole('button', { name: 'Uređaji' }).click();
+    await expect(window.getByRole('menuitem', { name: 'Pozadina' })).toBeEnabled();
+    await window.getByRole('menuitem', { name: 'Pozadina' }).press('Enter');
+    return window.getByRole('menuitemcheckbox', { name: /Šalji nezamućene/ });
+  };
+  await (await permission(meeting)).press('Enter');
+  await expect.poll(() => frames).toBeGreaterThan(1);
+  broken = true;
+  await expect(meeting.getByRole('alert')).toContainText('Obrada slike kamere nije uspjela');
+  expect(lightWall(await meanColour(preview))).toBe(true);
+  const stopped = frames;
+  await meeting.close();
+  const next = await meetingNow(page);
+  await expect(await permission(next)).toHaveAttribute('aria-checked', 'false');
+  expect(frames).toBe(stopped);
+});

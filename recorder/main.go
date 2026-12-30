@@ -138,7 +138,11 @@ func file(w http.ResponseWriter, r *http.Request) {
 		refuse(w, http.StatusNotFound, "unknown")
 		return
 	}
-	w.Header().Set("Content-Type", "video/webm")
+	if filepath.Ext(name) == ".mp4" {
+		w.Header().Set("Content-Type", "video/mp4")
+	} else {
+		w.Header().Set("Content-Type", "video/webm")
+	}
 	http.ServeFile(w, r, filepath.Join(root, id, name))
 }
 

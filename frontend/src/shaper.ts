@@ -1,9 +1,9 @@
 import {
   type BackgroundOptions,
-  BackgroundTransformer,
-  type TrackTransformerDestroyOptions,
+  VideoTransformer,
+  type VideoTransformerInitOptions,
 } from '@livekit/track-processors';
-import { FaceDetector, FilesetResolver } from '@mediapipe/tasks-vision';
+import { FaceDetector, FilesetResolver, ImageSegmenter } from '@mediapipe/tasks-vision';
 import vision from 'virtual:vision';
 import faceModel from './assets/models/blaze_face_short_range.tflite?url';
 import segmenterModel from './assets/models/selfie_segmenter.tflite?url';
@@ -12,13 +12,18 @@ import segmenterModel from './assets/models/selfie_segmenter.tflite?url';
 export interface Look {
   framing: boolean;
   light: boolean;
+  remote?: { device: string; csrf: string };
 }
 
-// Over STRAINED frames after the first WARM ones, a frame taking BUDGET ms on average leaves the
-// picture below 25 frames a second and the page's own thread full: the call itself stutters.
+export interface Timing {
+  engine: string;
+  ms: number;
+  slow: boolean;
+  compute?: number;
+  load?: number;
+}
+
 const BUDGET = 40;
-const WARM = 30;
-const STRAINED = 75;
 const FACES_EVERY = 200;
 const FACES_KEPT = 3000;
 const LIGHT_EVERY = 500;
@@ -47,7 +52,7 @@ function framed(faces: { x: number; y: number; width: number; height: number }):
 
 /** The background segmenter of LiveKit's processors, with the picture framed on the faces and a
     dark one lit before it, and a watch on what each frame costs. */
-export class Shaped extends BackgroundTransformer {
+export class Shaped extends VideoTransformer<BackgroundOptions> {
   framing = false;
   light = false;
   private faces?: FaceDetector;
@@ -65,18 +70,68 @@ export class Shaped extends BackgroundTransformer {
   private frames = 0;
   private spent = 0;
 
+  private segmenter?: ImageSegmenter;
+  private image?: ImageBitmap;
+  private remote?: Look['remote'];
+  private snapshot?: OffscreenCanvas;
+  private compute?: number;
+  private load?: number;
+  private generation = new AbortController();
+  private blocked = false;
+  private lastStarted = 0;
+  private slow = false;
+
   constructor(
-    options: BackgroundOptions,
-    private readonly strained: () => void,
+    private options: BackgroundOptions,
+    private readonly engine: string,
+    private readonly measured: (timing: Timing) => void,
     private readonly failed: (error: Error) => void,
   ) {
-    super(options);
+    super();
   }
 
-  shape({ framing, light }: Look) {
+  override async init(options: VideoTransformerInitOptions) {
+    await super.init(options);
+    if (!this.gl) throw new Error('WebGL 2');
+    await this.update(this.options);
+    if (this.framing) this.loadFaces();
+  }
+
+  override async update(options: BackgroundOptions) {
+    this.generation.abort();
+    this.generation = new AbortController();
+    const { signal } = this.generation;
+    this.options = options;
+    this.blocked = true;
+    this.slow = false;
+    this.frames = 0;
+    this.spent = 0;
+    if (!this.gl) return;
+    const path = options.imagePath;
+    let image: ImageBitmap | undefined;
+    if (path) {
+      const response = await fetch(path, { signal });
+      if (!response.ok) throw new Error('HTTP ' + response.status);
+      image = await createImageBitmap(await response.blob());
+    }
+    if (signal.aborted) {
+      image?.close();
+      return;
+    }
+    this.image?.close();
+    this.image = image;
+    await this.gl.setBackgroundImage(image ?? null);
+    if (signal.aborted) return;
+    this.gl.setBlurRadius(options.blurRadius ?? null);
+    this.gl.setBackgroundDisabled(!!options.backgroundDisabled);
+    this.blocked = false;
+  }
+
+  shape({ framing, light, remote }: Look) {
+    this.remote = remote;
     this.framing = framing;
     this.light = light;
-    if (framing) this.loadFaces();
+    if (framing && this.gl) this.loadFaces();
   }
 
   private loadFaces() {
@@ -85,7 +140,10 @@ export class Shaped extends BackgroundTransformer {
     this.facesLoading = FilesetResolver.forVisionTasks(vision, typeof document === 'undefined')
       .then((files) =>
         FaceDetector.createFromOptions(files, {
-          baseOptions: { modelAssetPath: faceModel, delegate: 'CPU' },
+          baseOptions: {
+            modelAssetPath: faceModel,
+            delegate: this.engine === 'CPU' ? 'CPU' : 'GPU',
+          },
           runningMode: 'VIDEO',
           minDetectionConfidence: 0.6,
         }),
@@ -96,11 +154,121 @@ export class Shaped extends BackgroundTransformer {
       .catch((error: Error) => this.failed(error));
   }
 
-  override async transform(frame: VideoFrame, controller: TransformStreamDefaultController) {
+  private async localMask(frame: VideoFrame, signal: AbortSignal) {
+    if (!this.segmenter) {
+      const files = await FilesetResolver.forVisionTasks(vision, typeof document === 'undefined');
+      if (signal.aborted) return;
+      const model = await ImageSegmenter.createFromOptions(files, {
+        baseOptions: {
+          modelAssetPath: segmenterModel,
+          delegate: this.engine === 'CPU' ? 'CPU' : 'GPU',
+        },
+        canvas: this.canvas,
+        runningMode: 'VIDEO',
+        outputCategoryMask: false,
+        outputConfidenceMasks: true,
+      });
+      if (signal.aborted) {
+        model.close();
+        return;
+      }
+      this.segmenter = model;
+    }
+    this.segmenter.segmentForVideo(frame, performance.now(), (result) => {
+      try {
+        const mask = result.confidenceMasks?.[0];
+        if (!mask) throw new Error('MediaPipe mask');
+        this.person(mask.getAsWebGLTexture());
+      } finally {
+        result.close();
+      }
+    });
+  }
+
+  private person(texture: WebGLTexture) {
+    // Our LiveKit shader's second argument distinguishes selfie from background masks.
+    const update: (texture: WebGLTexture, person: boolean) => void = this.gl!.updateMask;
+    update(texture, true);
+  }
+
+  private async serverMask(
+    frame: VideoFrame,
+    csrf: string,
+    signal: AbortSignal,
+    gl: WebGL2RenderingContext,
+  ) {
+    const canvas = (this.snapshot ??= new OffscreenCanvas(256, 256));
+    canvas.getContext('2d')!.drawImage(frame, 0, 0, 256, 256);
+    const body = await canvas.convertToBlob({ type: 'image/jpeg', quality: 0.85 });
+    if (signal.aborted) return;
+    const response = await fetch('/api/meetings/camera', {
+      method: 'POST',
+      body,
+      headers: { 'X-CSRFToken': csrf },
+      redirect: 'error',
+      signal: AbortSignal.any([signal, AbortSignal.timeout(3000)]),
+    });
+    if (!response.ok) throw new Error('HTTP ' + response.status);
+    const data = new Uint8Array(await response.arrayBuffer());
+    if (signal.aborted) return;
+    if (data.length !== 256 * 256) throw new Error('GPU mask');
+    const compute = response.headers.get('X-Compute-Ms');
+    this.compute = compute ? Number(compute) : undefined;
+    const load = response.headers.get('X-Compute-Percent');
+    this.load = load ? Number(load) : undefined;
+    const texture = gl.createTexture();
+    if (!texture) throw new Error('WebGL texture');
+    try {
+      gl.activeTexture(gl.TEXTURE5);
+      gl.bindTexture(gl.TEXTURE_2D, texture);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, 256, 256, 0, gl.RED, gl.UNSIGNED_BYTE, data);
+      this.person(texture);
+    } finally {
+      gl.deleteTexture(texture);
+    }
+  }
+
+  override async transform(
+    frame: VideoFrame,
+    controller: TransformStreamDefaultController<VideoFrame>,
+  ) {
     const started = performance.now();
-    const shaped = (this.framing || this.light) && !this.isDisabled ? this.shaped(frame) : frame;
-    await super.transform(shaped, controller);
-    this.measure(performance.now() - started);
+    const { signal } = this.generation;
+    let output = frame;
+    try {
+      if (
+        this.blocked ||
+        this.isDisabled ||
+        signal.aborted ||
+        !frame.codedWidth ||
+        !frame.codedHeight
+      )
+        return;
+      const interval = this.slow ? Math.min(150, this.spent * 1.25) : 0;
+      if (started - this.lastStarted < Math.max(interval, this.remote ? 33 : 0)) return;
+      this.lastStarted = started;
+      if (this.framing || this.light) output = this.shaped(frame);
+      const canvas = this.canvas;
+      if (!this.options.backgroundDisabled) {
+        const gl = canvas?.getContext('webgl2') as WebGL2RenderingContext | null;
+        if (!canvas || !this.gl || !gl || gl.isContextLost()) throw new Error('WebGL 2');
+        if (canvas.width !== output.displayWidth) canvas.width = output.displayWidth;
+        if (canvas.height !== output.displayHeight) canvas.height = output.displayHeight;
+        if (this.remote) await this.serverMask(output, this.remote.csrf, signal, gl);
+        else await this.localMask(output, signal);
+        if (signal.aborted || this.isDisabled) return;
+        this.gl.renderFrame(output);
+        controller.enqueue(new VideoFrame(canvas, { timestamp: output.timestamp }));
+      } else controller.enqueue(output.clone());
+      this.measure(performance.now() - started);
+    } catch (error) {
+      if (!signal.aborted) {
+        this.blocked = true;
+        this.failed(error instanceof Error ? error : new Error(String(error)));
+      }
+    } finally {
+      output.close();
+    }
   }
 
   private shaped(frame: VideoFrame): VideoFrame {
@@ -195,38 +363,29 @@ export class Shaped extends BackgroundTransformer {
   }
 
   private measure(spent: number) {
-    this.frames += 1;
-    if (this.frames <= WARM) return;
-    this.spent = this.frames === WARM + 1 ? spent : this.spent * 0.95 + spent * 0.05;
-    if (this.frames > WARM + STRAINED && this.spent > BUDGET) {
-      this.frames = 0;
-      this.strained();
-    }
+    this.frames++;
+    if (this.frames <= 5) return;
+    this.spent = this.spent ? this.spent * 0.95 + spent * 0.05 : spent;
+    if (this.frames !== 6 && this.frames % 30 !== 0) return;
+    if (this.frames >= 60) this.slow = this.spent > (this.slow ? BUDGET * 0.8 : BUDGET);
+    this.measured({
+      engine: this.remote?.device ?? this.engine,
+      ms: Math.round(this.spent),
+      slow: this.slow,
+      compute: this.remote ? this.compute : undefined,
+      load: this.remote ? this.load : undefined,
+    });
   }
 
-  override async destroy(options?: TrackTransformerDestroyOptions) {
-    const faces = this.faces;
+  override async destroy() {
+    this.generation.abort();
+    this.segmenter?.close();
+    this.segmenter = undefined;
+    this.image?.close();
+    this.image = undefined;
+    this.faces?.close();
     this.faces = undefined;
     this.facesLoading = undefined;
-    faces?.close();
-    await super.destroy(options);
+    await super.destroy();
   }
 }
-
-/** The background segmenter with the segmenter's and the faces' models served by the installation
-    itself. */
-export const shaperOf = (
-  options: BackgroundOptions,
-  strained: () => void,
-  failed: (error: Error) => void,
-) =>
-  new Shaped(
-    {
-      ...options,
-      assetPaths: { tasksVisionFileSet: vision, modelAssetPath: segmenterModel },
-      // MediaPipe's GPU delegate in a worker crashes Chromium's renderer when the graphics are busy.
-      ...(typeof document === 'undefined' && { segmenterOptions: { delegate: 'CPU' } }),
-    },
-    strained,
-    failed,
-  );

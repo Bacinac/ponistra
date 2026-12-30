@@ -179,7 +179,7 @@ func (r *recording) subscribed(track *webrtc.TrackRemote, publication *lksdk.Rem
 	switch who.Codec {
 	case "audio/opus":
 		who.Media = "audio"
-	case "video/vp8":
+	case "video/vp8", "video/h264":
 		who.Media = "video"
 		publication.SetVideoQuality(livekit.VideoQuality_HIGH)
 	default:
@@ -187,7 +187,7 @@ func (r *recording) subscribed(track *webrtc.TrackRemote, publication *lksdk.Rem
 		who.Start = r.since()
 		r.note(who)
 		r.took()
-		slog.Error("a track in a codec WebM does not hold was not recorded", "id", r.asked.ID, "codec", who.Codec)
+		slog.Error("unsupported recording codec", "id", r.asked.ID, "codec", who.Codec)
 		return
 	}
 	r.writers.Add(1)

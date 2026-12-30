@@ -1,6 +1,6 @@
-import { ApiError, deleteJson, patchJson, putBytes } from './api';
+import { ApiError, getFreshJson, deleteJson, patchJson, putBytes } from './api';
 import { useQueryClient } from '@tanstack/react-query';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { type Session, SESSION_KEY, useSession } from './auth';
 import { type CallChoices, UNCHOSEN } from './camera';
 
@@ -62,6 +62,9 @@ export function keepDevice(kind: Kind, device: string) {
 
 export interface Look {
   choices: CallChoices;
+  gpu?: string;
+  server?: string;
+  processOn?: (device?: string) => void;
   /** The address of the user's own picture behind them, where they have one. */
   own: string | null;
   /** Whether a picture of one's own can be kept: a guest has no account to keep it. */
@@ -76,6 +79,15 @@ export function useLook(guest: boolean): Look {
   const queryClient = useQueryClient();
   const user = useSession().data?.user;
   const [guests, setGuests] = useState(() => read(GUEST_KEY, UNCHOSEN));
+  const [gpu, setGpu] = useState<string>();
+  const [server, processOn] = useState<string>();
+  const member = !guest && !!user;
+  useEffect(() => {
+    if (member)
+      void getFreshJson<{ gpu: string | null }>('/api/meetings/camera')
+        .then((result) => setGpu(result.gpu ?? undefined))
+        .catch(() => setGpu(undefined));
+  }, [member]);
   if (guest || !user)
     return {
       choices: guests,
@@ -103,6 +115,9 @@ export function useLook(guest: boolean): Look {
   };
   return {
     choices,
+    gpu,
+    server,
+    processOn,
     own: user.backdrop ? `${BACKDROP}?v=${user.backdrop.slice(0, 12)}` : null,
     ownable: true,
     choose,

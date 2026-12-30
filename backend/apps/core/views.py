@@ -49,7 +49,7 @@ _reported: dict[str, deque[float]] = defaultdict(deque)
 _reporting = Lock()
 
 
-def _admitted(reporter: str, most: int, within: float) -> bool:
+def admitted(reporter: str, most: int, within: float) -> bool:
     now = monotonic()
     with _reporting:
         times = _reported[reporter]
@@ -66,7 +66,7 @@ def crash(request):
     """What broke a page in the browser, which only the server's log keeps. Nothing the page sends
     begins a line of the log: a single line stays one, each line of a longer one is indented."""
     user = request.user.pk if request.user.is_authenticated else None
-    if not _admitted(
+    if not admitted(
         f"user{user}" if user else "guests", *(CRASHES_A_USER if user else CRASHES_OF_GUESTS)
     ):
         raise Refused(429, "too_many_crashes")
@@ -100,7 +100,7 @@ def crossed(request):
     """An answer the page received for another of its requests, which a proxy between the browser
     and this server sent in place of the one asked."""
     user = request.user.pk if request.user.is_authenticated else None
-    if not _admitted(
+    if not admitted(
         f"user{user}" if user else "guests", *(CRASHES_A_USER if user else CRASHES_OF_GUESTS)
     ):
         raise Refused(429, "too_many_crashes")

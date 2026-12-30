@@ -1,23 +1,32 @@
 /// <reference types="dom-mediacapture-transform" />
 import type { BackgroundOptions } from '@livekit/track-processors';
 import type { Track, TrackProcessor, VideoProcessorOptions } from 'livekit-client';
-import type { Look } from './shaper';
+import type { Look, Timing } from './shaper';
 import type { Asked, Told } from './shaping.worker';
 
 const webgl2 = () => {
   try {
-    return !!new OffscreenCanvas(1, 1).getContext('webgl2');
+    const gl = new OffscreenCanvas(1, 1).getContext('webgl2');
+    if (!gl) return null;
+    const debug = gl.getExtension('WEBGL_debug_renderer_info');
+    const renderer = String(gl.getParameter(debug ? debug.UNMASKED_RENDERER_WEBGL : gl.RENDERER));
+    gl.getExtension('WEBGL_lose_context')?.loseContext();
+    return /swiftshader|llvmpipe|softpipe|software|basic render|warp/i.test(renderer)
+      ? 'CPU'
+      : renderer;
   } catch {
-    return false;
+    return null;
   }
 };
+
+export const engine = webgl2();
 
 /** Every effect on the picture needs WebGL 2 and frames the page can read. */
 export const SHAPEABLE =
   typeof OffscreenCanvas !== 'undefined' &&
   typeof VideoFrame !== 'undefined' &&
   typeof createImageBitmap !== 'undefined' &&
-  webgl2();
+  !!engine;
 
 /** A browser that hands the camera's frames to a worker as a stream: there the processing runs
     beside the page, whose own work then never delays a frame. */
@@ -44,7 +53,7 @@ class Offloaded implements TrackProcessor<Track.Kind.Video>, Shaper {
   constructor(
     private options: BackgroundOptions,
     private look: Look,
-    private readonly strained: () => void,
+    private readonly measured: (timing: Timing) => void,
     private readonly failed: (error: Error) => void,
   ) {}
 
@@ -54,7 +63,7 @@ class Offloaded implements TrackProcessor<Track.Kind.Video>, Shaper {
       name: 'ponistra-camera',
     });
     worker.onmessage = ({ data }: MessageEvent<Told>) => {
-      if (data.kind === 'strained') this.strained();
+      if (data.kind === 'timing') this.measured(data.timing);
       else if (data.kind === 'failed') this.failed(new Error(data.message));
     };
     worker.onerror = (event) => {
@@ -123,18 +132,19 @@ class Offloaded implements TrackProcessor<Track.Kind.Video>, Shaper {
 export async function shapedOn(
   options: BackgroundOptions,
   look: Look,
-  strained: () => void,
+  measured: (timing: Timing) => void,
   failed: (error: Error) => void,
 ): Promise<{ shaper: Shaper; processor: TrackProcessor<Track.Kind.Video> }> {
-  if (OFFLOADED) {
-    const offloaded = new Offloaded(options, look, strained, failed);
+  // Chromium can terminate a busy renderer when MediaPipe's GPU delegate runs in a worker.
+  if (OFFLOADED && engine === 'CPU') {
+    const offloaded = new Offloaded(options, look, measured, failed);
     return { shaper: offloaded, processor: offloaded };
   }
-  const [{ shaperOf }, { ProcessorWrapper }] = await Promise.all([
+  const [{ Shaped }, { ProcessorWrapper }] = await Promise.all([
     import('./shaper'),
     import('@livekit/track-processors'),
   ]);
-  const shaper = shaperOf(options, strained, failed);
+  const shaper = new Shaped(options, engine!, measured, failed);
   shaper.shape(look);
   return { shaper, processor: new ProcessorWrapper(shaper, 'ponistra-camera') };
 }

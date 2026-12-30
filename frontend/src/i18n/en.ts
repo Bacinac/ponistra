@@ -4282,8 +4282,10 @@ export const en: Record<MessageKey, string> = {
   'meeting.echo': 'Echo cancellation',
   'meeting.gain': 'Automatic volume',
   'meeting.unshapeable': 'This browser cannot process the camera picture.',
-  'meeting.strainedBackground': 'This device cannot keep up with the background, so it is off.',
-  'meeting.strainedAll': 'This device cannot keep up with the camera processing, so it is off.',
+  'meeting.strained':
+    'Processing is slow. The camera sends fewer frames per second with your effects.',
+  'meeting.serverCamera': 'Send unblurred frames to the server for processing in this call',
+  'meeting.efficient': 'Power-efficient encoding',
   'meeting.shapingFailed': 'The camera processing failed',
   'meeting.retry': 'Try again',
   'recording.on': 'Recording',

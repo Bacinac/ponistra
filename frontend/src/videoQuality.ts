@@ -18,8 +18,41 @@ export const ROOM_VIDEO: Partial<RoomOptions> = {
   },
 };
 
-/** VP8 stays the codec: for VP9 and AV1 LiveKit overrides a screen's hint with `motion` to get
-    round Chrome's screen-sharing encoder, which would drop the tuning for text. */
+export async function videoCodec(): Promise<'h264' | 'vp8'> {
+  try {
+    const media = navigator.mediaCapabilities;
+    const h264 = (codec: { mimeType: string }) => codec.mimeType.toLowerCase() === 'video/h264';
+    if (
+      !RTCRtpSender.getCapabilities('video')?.codecs.some(h264) ||
+      !RTCRtpReceiver.getCapabilities('video')?.codecs.some(h264)
+    )
+      return 'vp8';
+    const video = {
+      contentType: 'video/H264',
+      width: CAMERA.width,
+      height: CAMERA.height,
+      bitrate: 3_000_000,
+      framerate: 30,
+    };
+    const [send, receive] = await Promise.all([
+      media.encodingInfo({ type: 'webrtc', video } as MediaEncodingConfiguration),
+      media.decodingInfo({ type: 'webrtc', video } as MediaDecodingConfiguration),
+    ]);
+    if (
+      send.supported &&
+      send.smooth &&
+      send.powerEfficient &&
+      receive.supported &&
+      receive.smooth &&
+      receive.powerEfficient
+    )
+      return 'h264';
+  } catch {
+    // Some WebRTC implementations support only file playback queries.
+  }
+  return 'vp8';
+}
+
 export const SCREEN: ScreenShareCaptureOptions = {
   resolution: ScreenSharePresets.original.resolution,
   contentHint: 'detail',

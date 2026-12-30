@@ -211,7 +211,7 @@ def manifest(owner, ana, guest) -> dict:
         "tracks": [
             track(f"{owner.pk}.a1", "Ivo Bošković", "microphone", "t1.webm"),
             track(f"{ana.pk}.b2", "Ana Horvat", "camera", "t2.webm", 500),
-            track(f"{ana.pk}.b2", "Ana Horvat", "camera", "t3.webm", 9000),
+            track(f"{ana.pk}.b2", "Ana Horvat", "camera", "t3.mp4", 9000),
             track(f"guest{guest.pk}.c3", "Eva", "microphone", "t4.webm", 1200),
         ],
         "utterances": [
@@ -282,7 +282,7 @@ def test_the_saved_recording_is_a_folder_its_people_read_with_minutes_and_tasks(
     files = Node.objects.filter(parent=folder, kind=Node.Kind.FILE).order_by("title")
     assert [(each.title, each.extension) for each in files] == [
         ("Ana Horvat – kamera", "webm"),
-        ("Ana Horvat – kamera (2)", "webm"),
+        ("Ana Horvat – kamera (2)", "mp4"),
         ("Eva – mikrofon", "webm"),
         ("Ivo Bošković – mikrofon", "webm"),
     ]

@@ -1,0 +1,26 @@
+name: ponistra-camera
+services:
+  camera:
+    image: ponistra/camera:intel
+    build:
+      context: ..
+      dockerfile: video/Dockerfile
+    devices:
+      - ${RENDER_NODE:?set the Intel render node}:/dev/dri/renderD128
+    group_add:
+      - "${RENDER_GROUP:?set the render group id}"
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    read_only: true
+    tmpfs:
+      - /tmp:size=128m
+    restart: unless-stopped
+    networks: [record]
+    healthcheck:
+      test: ["CMD", "python3", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080',timeout=2).read()"]
+      interval: 30s
+      start_period: 15s
+networks:
+  record:
+    external: true
+    name: ${RECORD_NETWORK:-ponistra_record}

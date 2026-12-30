@@ -1,6 +1,8 @@
+import { TrackEvent } from 'livekit-client';
 import type { BackgroundOptions } from '@livekit/track-processors';
 import type { AudioCaptureOptions, LocalAudioTrack, LocalVideoTrack } from 'livekit-client';
-import { TrackEvent } from 'livekit-client';
+import { csrfToken, postJson } from './api';
+import type { Timing } from './shaper';
 import evening from './assets/backdrops/evening.jpg';
 import paper from './assets/backdrops/paper.jpg';
 import petrol from './assets/backdrops/petrol.jpg';
@@ -30,9 +32,6 @@ export const UNCHOSEN: CallChoices = {
   gain: true,
 };
 
-/** What the camera's processing had to give up on a device that could not keep up with it. */
-export type Dropped = 'background' | 'all';
-
 let processing: Promise<typeof import('./shaped')> | undefined;
 
 /** MediaPipe and LiveKit's processors, loaded once the camera's picture is to be shaped. */
@@ -53,95 +52,149 @@ function backgroundOf(background: Background, own: string | null): BackgroundOpt
 }
 
 export interface ShapingState {
-  dropped: Dropped | null;
+  timing?: Timing;
   error: Error | null;
 }
 
-/** The camera's processing in one call, following its camera from track to track: before joining,
-    in the call, and after the camera is turned on again as a new track. One processor stands on a
-    track at a time, made anew for each. */
 export class Shaping {
   private track?: LocalVideoTrack;
-  private choices: CallChoices;
-  private own: string | null;
-  private dropped: Dropped | null = null;
-  private shaped = new WeakMap<LocalVideoTrack, Shaper>();
+  private current?: Shaper;
   private queue = Promise.resolve();
-  private readonly again = () => this.apply();
+  private remote?: string;
+  private timing?: Timing;
+  private error: Error | null = null;
+  private paused = false;
+  private readonly unmuted = () => this.apply();
 
   constructor(
-    choices: CallChoices,
-    own: string | null,
+    private choices: CallChoices,
+    private own: string | null,
     private readonly told: (state: ShapingState) => void,
-  ) {
-    this.choices = choices;
-    this.own = own;
-  }
+    private readonly signed = true,
+  ) {}
 
   follow(track: LocalVideoTrack | undefined) {
     if (track === this.track) return;
-    this.track?.off(TrackEvent.Unmuted, this.again);
+    this.track?.off(TrackEvent.Unmuted, this.unmuted);
+    track?.on(TrackEvent.Unmuted, this.unmuted);
     this.track = track;
-    track?.on(TrackEvent.Unmuted, this.again);
+    this.current = undefined;
+    this.paused = false;
     this.apply();
   }
 
-  choose(choices: CallChoices, own: string | null) {
+  async prepare(track: LocalVideoTrack) {
+    this.follow(track);
+    await this.queue;
+    if (
+      track !== this.track ||
+      this.error ||
+      (this.choices.background !== 'none' && !track.getProcessor()?.processedTrack)
+    )
+      throw this.error ?? new Error('Camera processor');
+  }
+
+  choose(choices: CallChoices, own: string | null, remote?: string) {
     this.choices = choices;
     this.own = own;
+    this.remote = remote;
     this.apply();
   }
 
-  /** Tries again what the device gave up. */
   retry() {
-    this.dropped = null;
-    this.told({ dropped: null, error: null });
     this.apply();
+  }
+
+  private report(event: string, reason?: string) {
+    if (this.signed)
+      void postJson('/api/meetings/camera/report', {
+        event,
+        engine: this.timing?.engine ?? this.remote,
+        ms: this.timing?.ms,
+        reason,
+      }).catch(() => undefined);
+  }
+
+  private failed(error: Error) {
+    if (this.error) return;
+    this.error = error;
+    this.report(
+      'failed',
+      error.name +
+        (/^(WebGL|GPU mask|MediaPipe mask|HTTP |Background$)/.test(error.message)
+          ? ' ' + error.message
+          : ''),
+    );
+    this.told({ error, timing: this.timing });
   }
 
   private apply() {
-    this.queue = this.queue.then(() =>
-      this.applied().catch((error: Error) => this.told({ dropped: this.dropped, error })),
-    );
-  }
-
-  private async applied() {
-    const track = this.track;
-    if (!track) return;
-    const background = this.dropped ? 'none' : this.choices.background;
-    const framing = this.dropped !== 'all' && this.choices.framing;
-    const light = this.dropped !== 'all' && this.choices.light;
-    const wanted = (background !== 'none' || framing || light) && (await processed()).SHAPEABLE;
-    const current = track.getProcessor() ? this.shaped.get(track) : undefined;
-    if (!wanted) {
-      if (track.getProcessor()) await track.stopProcessor();
-      return;
-    }
-    const options = backgroundOf(background, this.own);
-    if (current) {
-      current.shape({ framing, light });
-      await current.update(options);
-      return;
-    }
-    // A camera turned off has ended its track; turned on again, it is shaped as it unmutes.
-    if (track.mediaStreamTrack.readyState === 'ended') return;
-    const { shapedOn } = await processed();
-    const { shaper, processor } = await shapedOn(
-      options,
-      { framing, light },
-      () => this.strained(),
-      (error) => this.told({ dropped: this.dropped, error }),
-    );
-    this.shaped.set(track, shaper);
-    await track.setProcessor(processor);
-  }
-
-  /** The background goes first, as it costs the most; framing and light after it. */
-  private strained() {
-    const background = this.dropped ? 'none' : this.choices.background;
-    this.dropped = background !== 'none' ? 'background' : 'all';
-    this.told({ dropped: this.dropped, error: null });
-    this.apply();
+    this.queue = this.queue.then(async () => {
+      const track = this.track;
+      this.error = null;
+      this.timing = undefined;
+      this.told({ error: null });
+      if (!track || track.mediaStreamTrack.readyState === 'ended') return;
+      try {
+        const { background, framing, light } = this.choices;
+        if (background === 'none' && !framing && !light) {
+          if (track.getProcessor()) await track.stopProcessor();
+          this.current = undefined;
+        } else {
+          if (
+            background !== 'none' &&
+            !track.getProcessor() &&
+            track.sender &&
+            !track.isUpstreamPaused
+          ) {
+            await track.pauseUpstream();
+            this.paused = true;
+          }
+          const { SHAPEABLE, shapedOn } = await processed();
+          if (!SHAPEABLE) throw new Error('WebGL 2');
+          const options = backgroundOf(background, this.own);
+          if (background !== 'none' && options.backgroundDisabled) throw new Error('Background');
+          const look = {
+            framing,
+            light,
+            remote:
+              background !== 'none' && this.remote
+                ? { device: this.remote, csrf: csrfToken() }
+                : undefined,
+          };
+          if (track.getProcessor() && this.current) {
+            this.current.shape(look);
+            await this.current.update(options);
+          } else {
+            const { shaper, processor } = await shapedOn(
+              options,
+              look,
+              (timing) => {
+                if (track !== this.track || this.error) return;
+                const wasSlow = this.timing?.slow ?? false;
+                this.timing = timing;
+                if (wasSlow !== timing.slow) this.report(timing.slow ? 'slow' : 'recovered');
+                this.told({ timing, error: null });
+              },
+              (error) => {
+                if (track === this.track) this.failed(error);
+              },
+            );
+            if (track !== this.track) return;
+            await track.setProcessor(processor);
+            this.current = shaper;
+          }
+        }
+        if (this.paused && track === this.track) {
+          await track.resumeUpstream();
+          this.paused = false;
+        }
+      } catch (error) {
+        if (track !== this.track) return;
+        this.failed(error instanceof Error ? error : new Error(String(error)));
+        if (!track.getProcessor() && track.sender && !track.isUpstreamPaused) await track.mute();
+      }
+    });
   }
 }
 

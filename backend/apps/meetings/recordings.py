@@ -220,7 +220,8 @@ def _saved(found: Recording, made: dict, user) -> Node:
             named[label] = named.get(label, 0) + 1
             if named[label] > 1:
                 label = f"{label} ({named[label]})"
-            node = created(folder, Node.Kind.FILE, label, blob, user, "webm")
+            extension = "mp4" if track["file"].endswith(".mp4") else "webm"
+            node = created(folder, Node.Kind.FILE, label, blob, user, extension)
             tracks.append({**track, "node": str(node.pk)})
         for each in people.values():
             if each.pk != user.pk:

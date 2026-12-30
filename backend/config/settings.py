@@ -215,6 +215,7 @@ READER_URL = "http://reader:8070"
 # LiveKit, which carries meetings' sound and video, on the host's own network (compose.yaml).
 LIVEKIT_URL = f"http://{required('PONISTRA_LIVEKIT')}"
 LIVEKIT_SECRET = required("PONISTRA_LIVEKIT_SECRET")
+CAMERA_GPU = os.environ.get("PONISTRA_CAMERA_GPU") == "1"
 # The ports its media reaches the host on, which a meeting from outside needs forwarded.
 LIVEKIT_UDP_PORT = int(os.environ.get("PONISTRA_LIVEKIT_UDP_PORT") or 7882)
 LIVEKIT_TCP_PORT = int(os.environ.get("PONISTRA_LIVEKIT_TCP_PORT") or 7881)

@@ -2856,7 +2856,7 @@ A6 (D19) comes in after S3's step *the mail is ours*, before the rest of S3.
     hidden participant with LiveKit's `recorder` grant and writes what each
     participant sends as it was sent, nothing decoded or encoded: Opus and
     VP8 into a WebM file a track, its duration and index written at its end,
-    so a player seeks in it; another codec is noted and skipped. A
+    so a player seeks in it. H.264 goes into fragmented MP4 with mediacommon and go-mp4 (MIT). Other codecs are noted and skipped. A
     microphone is also cut into utterances at its pauses (by the size of its
     Opus frames: a pause of 800 ms, of 250 ms past 30 s, at most 60 s, an
     utterance under 400 ms of speech dropped), each a file of its own, so the

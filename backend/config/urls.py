@@ -45,6 +45,7 @@ from apps.journal import views as journal
 from apps.locations import views as locations
 from apps.mail import secured as mail_secured
 from apps.mail import views as mail
+from apps.meetings import video
 from apps.meetings import views as meetings
 from apps.memory import views as memory
 from apps.network import proposals
@@ -183,6 +184,8 @@ urlpatterns = [
     path("api/conversations/<uuid:pk>/attachments/<int:aid>", chat.attachment),
     path("api/conversations/<uuid:pk>/attachments/<int:aid>/picture", chat.attachment_picture),
     path("api/meetings", meetings.meetings),
+    path("api/meetings/camera", video.camera),
+    path("api/meetings/camera/report", video.report),
     path("api/meetings/tabs", meetings.shared_before),
     path("api/meetings/<uuid:pk>", meetings.meeting),
     path("api/meetings/<uuid:pk>/join", meetings.join),

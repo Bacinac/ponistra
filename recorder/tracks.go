@@ -105,8 +105,13 @@ func keyframe(data []byte) (bool, int, int) {
 // utterance file for each stretch of it.
 func written(r *recording, track *webrtc.TrackRemote, who part, picture func()) {
 	var builder *samplebuilder.SampleBuilder
+	var avc *avcTrack
 	if who.Media == "audio" {
 		builder = samplebuilder.New(audioLate, &codecs.OpusPacket{}, track.Codec().ClockRate)
+	} else if who.Codec == "video/h264" {
+		avc = &avcTrack{r: r, who: who}
+		builder = samplebuilder.New(videoLate, &codecs.H264Packet{}, track.Codec().ClockRate,
+			samplebuilder.WithPacketDroppedHandler(picture))
 	} else {
 		builder = samplebuilder.New(videoLate, &codecs.VP8Packet{}, track.Codec().ClockRate,
 			samplebuilder.WithPacketDroppedHandler(picture))
@@ -121,6 +126,11 @@ func written(r *recording, track *webrtc.TrackRemote, who part, picture func()) 
 		picture()
 	}
 	defer func() {
+		if avc != nil {
+			if err := avc.close(); err != nil {
+				slog.Error("closing H.264 recording", "id", r.asked.ID, "error", err)
+			}
+		}
 		if talk != nil {
 			talk.end()
 		}
@@ -144,6 +154,17 @@ func written(r *recording, track *webrtc.TrackRemote, who part, picture func()) 
 				break
 			}
 			at := times.at(timestamp)
+			if avc != nil {
+				if err := avc.write(at, sample.Data); err != nil {
+					slog.Error("writing H.264 recording", "id", r.asked.ID, "error", err)
+					return
+				}
+				if avc.file == nil && time.Since(asked) > time.Second {
+					picture()
+					asked = time.Now()
+				}
+				continue
+			}
 			if out == nil {
 				var err error
 				out, err = first(r, who, sample)
