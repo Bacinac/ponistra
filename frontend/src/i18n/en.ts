@@ -4030,6 +4030,7 @@ export const en: Record<MessageKey, string> = {
   'watches.units': 'Failed services',
   'watches.units.none': 'None',
   'watches.install': 'Command to install on the server',
+  'watches.replace': 'Command to replace the script with the agent',
   'watches.uninstall': 'Command to remove from the server',
   'watches.machine': 'System',
   'watches.machine.os': 'Ponistra OS',

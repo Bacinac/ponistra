@@ -1,11 +1,11 @@
 import { useState } from 'react';
-import { Link, NavLink, Route, Routes, useNavigate, useParams } from 'react-router';
+import { Link, NavLink, Route, Routes, useParams } from 'react-router';
 import type { ChoiceRow } from '../choice';
 import { Loading } from '../frame';
 import { Folded, Headed } from '../headed';
 import { isMessageKey, useI18n } from '../i18n';
 import type { MessageKey } from '../i18n/hr';
-import { Status, TabLinks, Wide } from '../controls';
+import { Button, Status, TabLinks, Wide } from '../controls';
 import { FaultCount, Line, SpaceTile, Tile } from '../machines/Line';
 import { GraphicsCard } from '../machines/Graphics';
 import { Load } from '../machines/Load';
@@ -15,7 +15,7 @@ import { FilesystemTable } from '../machines/Storage';
 import { sideRow } from '../styles';
 import {
   lasting,
-  useMade,
+  useAgentInstall,
   hrefOf,
   useSaid,
   useServerSaid,
@@ -28,7 +28,7 @@ import {
 } from './data';
 import { Listening, ServerActions } from './commands';
 import { ServerFaults } from './faults';
-import { NameField, RenameDialog, Submit } from './form';
+import { RenameDialog } from './form';
 import { Copied, Outages, WatchHead } from './parts';
 
 /** What is wrong with a server without Ponistra OS that is watched and up: its faults, each in its
@@ -407,6 +407,27 @@ function Containers({ docker }: { docker: Docker }) {
   );
 }
 
+/** The command that installs Ponistra's agent on a server, made with a one-time code once asked
+ * for. */
+function AgentCommand({ label }: { label: MessageKey }) {
+  const { t } = useI18n();
+  const made = useAgentInstall();
+  if (made.data)
+    return <Copied label={t(label)} text={`curl -fsSL ${made.data.install} | sudo sh`} />;
+  return (
+    <div className="flex flex-col items-start gap-1">
+      <Button disabled={made.isPending} onClick={() => made.mutate()}>
+        {t(label)}
+      </Button>
+      {made.error && (
+        <p role="alert" className="text-sm text-danger">
+          {watchError(made.error, t)}
+        </p>
+      )}
+    </div>
+  );
+}
+
 function Commands({ server }: { server: Opened<Server> }) {
   const { t } = useI18n();
   return (
@@ -417,6 +438,7 @@ function Commands({ server }: { server: Opened<Server> }) {
           text={`curl -fsS ${server.address}/install | sudo sh`}
         />
       )}
+      {!server.computer && <AgentCommand label="watches.replace" />}
       {server.heard_at && (
         <Copied
           label={t('watches.uninstall')}
@@ -429,29 +451,7 @@ function Commands({ server }: { server: Opened<Server> }) {
   );
 }
 
-/** The form of a new server without Ponistra OS; made, its page gives the command to run there. */
-export function NewServer({ onClose }: { onClose: () => void }) {
-  const navigate = useNavigate();
-  const [name, setName] = useState('');
-  const made = useMade();
-  return (
-    <form
-      className="flex flex-col gap-4"
-      onSubmit={(event) => {
-        event.preventDefault();
-        made.mutate(
-          { kind: 'server', name },
-          {
-            onSuccess: (server) => {
-              onClose();
-              void navigate(`/computers/servers/${server.id}`);
-            },
-          },
-        );
-      }}
-    >
-      <NameField value={name} change={setName} />
-      <Submit failure={made.error} disabled={made.isPending || !name.trim()} added />
-    </form>
-  );
+/** A new server without Ponistra OS: the command to run there, after which it joins by itself. */
+export function NewServer() {
+  return <AgentCommand label="watches.install" />;
 }

@@ -4018,6 +4018,7 @@ export const hr = {
   'watches.units': 'Pali servisi',
   'watches.units.none': 'Nijedan',
   'watches.install': 'Naredba za instalaciju na serveru',
+  'watches.replace': 'Naredba za zamjenu skripte agentom',
   'watches.uninstall': 'Naredba za uklanjanje sa servera',
   'watches.machine': 'Sustav',
   'watches.machine.os': 'Ponistra OS',

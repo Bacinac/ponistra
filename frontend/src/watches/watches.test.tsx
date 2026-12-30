@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { QueryClientProvider } from '@tanstack/react-query';
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import { expect, test } from 'vitest';
@@ -115,7 +115,7 @@ function show(at: string) {
         <MemoryRouter initialEntries={[at]}>
           <Routes>
             <Route path="/computers" element={<Servers />} />
-            <Route path="/computers/new" element={<NewServer onClose={() => {}} />} />
+            <Route path="/computers/new" element={<NewServer />} />
             <Route path="/computers/watches" element={<WatchList />} />
             <Route path="/computers/watches/:id" element={<WatchView />} />
             <Route path="/computers/servers/:id/*" element={<ServerView />} />
@@ -419,6 +419,30 @@ test('A server whose script is older than commands says so and acts on nothing',
   expect((await screen.findByRole('alert')).textContent).toMatch(/^Ponovno pokrenite naredbu/);
   const urgent = within(screen.getByRole('region', { name: 'Upozorenja' }));
   expect(urgent.getByRole('button', { name: 'Pokreni' })).toHaveProperty('disabled', true);
+});
+
+test('A new server and a server with the script are given the command that installs the agent', async () => {
+  const opened = { ...server, address: HEARD, outages: [], commands: [] };
+  serve({
+    'GET /api/auth/session': () => SESSION,
+    'GET /api/watches': () => ({ watches: [opened] }),
+    'GET /api/watches/:id': () => opened,
+    'POST /api/computers/server': () => ({
+      install: 'https://ponistra.example/api/computers/server/AAAA-BBBB/install.sh',
+    }),
+  });
+  const user = show('/computers/new');
+  const command =
+    'curl -fsSL https://ponistra.example/api/computers/server/AAAA-BBBB/install.sh | sudo sh';
+  await user.click(screen.getByRole('button', { name: 'Naredba za instalaciju na serveru' }));
+  expect(await screen.findByText(command)).toBeTruthy();
+  cleanup();
+  const again = show('/computers/servers/3/system');
+  await again.click(
+    await screen.findByRole('button', { name: 'Naredba za zamjenu skripte agentom' }),
+  );
+  expect(await screen.findByText(command)).toBeTruthy();
+  expect(document.body.textContent).toContain('sudo ponistra-server remove');
 });
 
 test('A server with the agent says when its link is down and is removed by the agent', async () => {

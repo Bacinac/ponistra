@@ -980,7 +980,7 @@ function AddDialog({ onClose }: { onClose: () => void }) {
       ) : system === 'os' ? (
         <Asked made={setMade} onClose={onClose} />
       ) : (
-        <NewServer onClose={onClose} />
+        <NewServer />
       )}
     </Modal>
   );

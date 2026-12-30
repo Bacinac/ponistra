@@ -209,6 +209,16 @@ function useWatchChange<G, R>(change: (given: G) => Promise<R>) {
   });
 }
 
+/** Where a server reads the script that installs Ponistra's agent there, with a one-time code
+ * made just now. */
+export function useAgentInstall() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: () => postJson<{ install: string }>('/api/computers/server'),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['computers'] }),
+  });
+}
+
 export const useMade = () =>
   useWatchChange((given: object) => postJson<Opened>('/api/watches', given));
 
