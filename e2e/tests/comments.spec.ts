@@ -1,5 +1,5 @@
 import { expect, test } from './fixtures';
-import { selectBack } from './helpers/editor';
+import { selectBack, settled } from './helpers/editor';
 import { newDocument } from './helpers/nodes';
 
 test('a comment is a thread on selected words, live for everyone who has the document open', async ({
@@ -7,6 +7,7 @@ test('a comment is a thread on selected words, live for everyone who has the doc
   context,
 }) => {
   const selectThirtyDays = async () => {
+    await settled(page);
     await page.keyboard.press('End');
     for (const _ of ' od primitka računa.') await page.keyboard.press('ArrowLeft');
     await selectBack(page, '30 dana');

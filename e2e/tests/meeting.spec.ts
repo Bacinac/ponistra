@@ -432,7 +432,9 @@ test('a member shows everyone in the meeting one of their boards, guests too, li
   await meeting.getByRole('button', { name: 'Dijeli', exact: true }).click();
   await meeting.getByRole('menuitem', { name: 'Pripremljeno', exact: true }).press('Enter');
   await expect(meeting.getByRole('menuitemcheckbox', { name: title })).toBeChecked();
+  const reshared = meeting.waitForResponse('**/api/meetings/*/board');
   await meeting.getByRole('menuitemcheckbox', { name: title }).press('Enter');
+  expect((await reshared).ok()).toBe(true);
   await meeting.getByRole('button', { name: 'Dijeli', exact: true }).click();
   await meeting.getByRole('menuitem', { name: 'Prestani dijeliti' }).click();
   await expect(tabs.getByRole('button', { name: title })).toHaveAttribute('aria-pressed', 'false');
