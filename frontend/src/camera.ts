@@ -121,7 +121,9 @@ export class Shaping {
     this.report(
       'failed',
       error.name +
-        (/^(WebGL|GPU mask|MediaPipe mask|HTTP |Background$)/.test(error.message)
+        (/^(WebGL|GPU mask|MediaPipe mask|ModuleFactory not set|HTTP |Background$)/.test(
+          error.message,
+        )
           ? ' ' + error.message
           : ''),
     );

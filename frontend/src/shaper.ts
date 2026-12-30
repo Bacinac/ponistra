@@ -8,6 +8,27 @@ import vision from 'virtual:vision';
 import faceModel from './assets/models/blaze_face_short_range.tflite?url';
 import segmenterModel from './assets/models/selfie_segmenter.tflite?url';
 
+// MediaPipe clears the global factory after each model. A worker imports a module only
+// once, so restore its exported factory for subsequent models and serialize initialization.
+type Files = Awaited<ReturnType<typeof FilesetResolver.forVisionTasks>>;
+let loading = Promise.resolve();
+function visionTask<T>(create: (files: Files) => Promise<T>) {
+  const started = loading.then(async () => {
+    const worker = typeof document === 'undefined';
+    const files = await FilesetResolver.forVisionTasks(vision, worker);
+    if (worker) {
+      const loader = await import(/* @vite-ignore */ files.wasmLoaderPath);
+      Object.assign(globalThis, { ModuleFactory: loader.default });
+    }
+    return create(files);
+  });
+  loading = started.then(
+    () => undefined,
+    () => undefined,
+  );
+  return started;
+}
+
 /** What the picture is shaped by beside its background. */
 export interface Look {
   framing: boolean;
@@ -136,38 +157,40 @@ export class Shaped extends VideoTransformer<BackgroundOptions> {
 
   private loadFaces() {
     if (this.facesLoading) return;
-    // A module worker imports MediaPipe's loader, which only its module build sets up from.
-    this.facesLoading = FilesetResolver.forVisionTasks(vision, typeof document === 'undefined')
-      .then((files) =>
-        FaceDetector.createFromOptions(files, {
-          baseOptions: {
-            modelAssetPath: faceModel,
-            delegate: this.engine === 'CPU' ? 'CPU' : 'GPU',
-          },
-          runningMode: 'VIDEO',
-          minDetectionConfidence: 0.6,
-        }),
-      )
+    this.facesLoading = visionTask((files) =>
+      FaceDetector.createFromOptions(files, {
+        baseOptions: {
+          modelAssetPath: faceModel,
+          delegate: this.engine === 'CPU' ? 'CPU' : 'GPU',
+        },
+        runningMode: 'VIDEO',
+        minDetectionConfidence: 0.6,
+      }),
+    )
       .then((detector) => {
-        this.faces = detector;
+        if (this.isDisabled) detector.close();
+        else this.faces = detector;
       })
-      .catch((error: Error) => this.failed(error));
+      .catch((error: Error) => {
+        this.facesLoading = undefined;
+        if (!this.isDisabled) this.failed(error);
+      });
   }
 
   private async localMask(frame: VideoFrame, signal: AbortSignal) {
     if (!this.segmenter) {
-      const files = await FilesetResolver.forVisionTasks(vision, typeof document === 'undefined');
-      if (signal.aborted) return;
-      const model = await ImageSegmenter.createFromOptions(files, {
-        baseOptions: {
-          modelAssetPath: segmenterModel,
-          delegate: this.engine === 'CPU' ? 'CPU' : 'GPU',
-        },
-        canvas: this.canvas,
-        runningMode: 'VIDEO',
-        outputCategoryMask: false,
-        outputConfidenceMasks: true,
-      });
+      const model = await visionTask((files) =>
+        ImageSegmenter.createFromOptions(files, {
+          baseOptions: {
+            modelAssetPath: segmenterModel,
+            delegate: this.engine === 'CPU' ? 'CPU' : 'GPU',
+          },
+          canvas: this.canvas,
+          runningMode: 'VIDEO',
+          outputCategoryMask: false,
+          outputConfidenceMasks: true,
+        }),
+      );
       if (signal.aborted) {
         model.close();
         return;
