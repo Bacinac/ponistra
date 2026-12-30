@@ -18,6 +18,7 @@ from apps.core.sealed import seal
 from apps.identity import tokens
 from apps.identity.models import Application
 from apps.identity.views import digest
+from apps.watches import linked
 
 from . import faults, link
 from .models import Code, Computer, Manager
@@ -153,6 +154,7 @@ def itself(request, computer: Computer):
             computer.token = ""
             computer.save(update_fields=["left_at", "token"])
             forgotten(computer)
+            linked.left(computer)
             faults.forgotten(computer)
         return HttpResponse(status=204)
     name = valid_name(_given(request).get("name"))

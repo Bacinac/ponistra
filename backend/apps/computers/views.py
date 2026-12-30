@@ -183,8 +183,9 @@ def _order(user) -> list[str]:
 
 
 def _listed(user) -> dict:
-    managed = by_title(Computer.objects.managed(user))
-    orphaned = by_title(_orphaned()) if user.is_staff else []
+    # A Linux server with the agent is shown by the watch its reports are read into.
+    managed = by_title(each for each in Computer.objects.managed(user) if not each.server)
+    orphaned = by_title(each for each in _orphaned() if not each.server) if user.is_staff else []
     replaced = replaced_by(managed + orphaned)
     codes = Code.objects.filter(made_by=user, used_at__isnull=True, expires_at__gt=timezone.now())
     return {

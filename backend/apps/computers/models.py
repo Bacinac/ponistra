@@ -89,6 +89,13 @@ class Computer(models.Model):
         given = machine.get("title") if isinstance(machine, dict) else None
         return given if isinstance(given, str) and given else self.name[:1].upper() + self.name[1:]
 
+    @property
+    def server(self) -> bool:
+        """Whether it is a Linux server with the agent in server mode (ponistra-os
+        `agent/API.md`, Server mode), which Ponistra shows by its reports and not as a machine
+        with Ponistra OS."""
+        return self.facts.get("mode") == "server"
+
 
 def by_title(computers) -> list[Computer]:
     return sorted(computers, key=lambda each: each.title.lower())

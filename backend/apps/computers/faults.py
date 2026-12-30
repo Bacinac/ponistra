@@ -112,7 +112,8 @@ def _known() -> list[tuple[Computer, str, list[int]]]:
             [user.pk for user in people[each.pk]] or administrators(),
         )
         for each in found
-        if each.pk not in replaced
+        # A Linux server with the agent is judged by its reports (`watches`), silence among them.
+        if each.pk not in replaced and not each.server
     ]
 
 

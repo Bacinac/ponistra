@@ -418,7 +418,12 @@ function Commands({ server }: { server: Opened<Server> }) {
         />
       )}
       {server.heard_at && (
-        <Copied label={t('watches.uninstall')} text="sudo ponistra-server remove" />
+        <Copied
+          label={t('watches.uninstall')}
+          text={
+            server.computer ? 'sudo ponistra-agent server remove' : 'sudo ponistra-server remove'
+          }
+        />
       )}
     </div>
   );

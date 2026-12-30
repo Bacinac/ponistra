@@ -4038,6 +4038,7 @@ export const hr = {
     'Ponovno pokrenite naredbu za instalaciju na ovom serveru kako biste ovdje vidjeli promet njegovih diskova i kako bi se završeno jednokratno pokretanje razlikovalo od kontejnera koji je pao.',
   'watches.notListening':
     'Server ne prima naredbe: na njemu ne radi usluga ponistra-server-listen.',
+  'watches.agentOffline': 'Server ne prima naredbe: njegov agent nije povezan s Ponistrom.',
   'watches.command.waiting': 'Čeka server',
   'watches.command.running': 'U tijeku',
   'watches.command.failed': 'Nije uspjelo, kod {code}',

@@ -68,6 +68,7 @@ const server = {
   ignored: [],
   listening: true,
   outdated: false,
+  computer: null,
   report: {
     host: 'web',
     system: 'Ubuntu 22.04.5 LTS',
@@ -418,6 +419,29 @@ test('A server whose script is older than commands says so and acts on nothing',
   expect((await screen.findByRole('alert')).textContent).toMatch(/^Ponovno pokrenite naredbu/);
   const urgent = within(screen.getByRole('region', { name: 'Upozorenja' }));
   expect(urgent.getByRole('button', { name: 'Pokreni' })).toHaveProperty('disabled', true);
+});
+
+test('A server with the agent says when its link is down and is removed by the agent', async () => {
+  const opened = {
+    ...server,
+    listening: false,
+    computer: 'c-1',
+    address: null,
+    outages: [],
+    commands: [],
+  };
+  serve({
+    'GET /api/auth/session': () => SESSION,
+    'GET /api/watches': () => ({ watches: [opened] }),
+    'GET /api/watches/:id': () => opened,
+  });
+  const user = show('/computers/servers/3');
+  expect((await screen.findByRole('alert')).textContent).toBe(
+    'Server ne prima naredbe: njegov agent nije povezan s Ponistrom.',
+  );
+  await user.click(screen.getByRole('link', { name: 'Sustav' }));
+  expect(document.body.textContent).toContain('sudo ponistra-agent server remove');
+  expect(document.body.textContent).not.toContain('ponistra-server remove');
 });
 
 test("A server's overview draws its load as a machine's, and an older script says what it lacks", async () => {

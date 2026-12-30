@@ -4050,6 +4050,8 @@ export const en: Record<MessageKey, string> = {
     "Run the install command on this server again to see its disks' traffic here and to tell a finished one-off run from a failed container.",
   'watches.notListening':
     'The server does not take commands: the service ponistra-server-listen does not run there.',
+  'watches.agentOffline':
+    'The server does not take commands: its agent is not connected to Ponistra.',
   'watches.command.waiting': 'Waiting for the server',
   'watches.command.running': 'Running',
   'watches.command.failed': 'Failed with code {code}',

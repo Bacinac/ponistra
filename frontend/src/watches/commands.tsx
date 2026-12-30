@@ -145,7 +145,9 @@ export function Listening({ server }: { server: Server }) {
   const said = server.outdated
     ? 'watches.outdated'
     : !server.listening
-      ? 'watches.notListening'
+      ? server.computer
+        ? 'watches.agentOffline'
+        : 'watches.notListening'
       : server.older
         ? 'watches.older'
         : null;

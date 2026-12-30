@@ -62,6 +62,11 @@ class Watch(models.Model):
     ignored = models.JSONField(default=dict)
     # When the server's `ponistra-server listen` last asked for a command.
     listened_at = models.DateTimeField(null=True)
+    # The computer whose agent in server mode reports here through its link; the script's address
+    # answers no more while one does.
+    computer = models.OneToOneField(
+        "computers.Computer", null=True, on_delete=models.DB_SET_NULL, related_name="record"
+    )
 
     created_by = models.ForeignKey(
         settings.AUTH_USER_MODEL, null=True, on_delete=models.DB_SET_NULL, related_name="+"

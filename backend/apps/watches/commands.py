@@ -2,16 +2,20 @@
 container, restart a service, or read the log of either. The server's `ponistra-server listen`
 asks its secret address for a command and waits there while none is due, so only the server ever
 opens a connection; it runs a command from its own fixed list and sends back how it ended with
-what it printed. A name is checked here and there alike, and neither side runs it through a
-shell."""
+what it printed. A server with the agent takes the same command as a request of its link
+(`POST /v1/server/commands`). A name is checked here and there alike, and neither side runs it
+through a shell."""
 
+import json
 import re
 from datetime import datetime, timedelta
 
 from django.db import transaction
 from django.utils import timezone
 
+from apps.computers import link
 from apps.core.api import Refused
+from apps.core.asyncdb import database
 
 from .models import Command, Watch
 
@@ -42,16 +46,25 @@ LISTENING = timedelta(seconds=90)
 UNHEARD = timedelta(minutes=2)
 LOST = timedelta(minutes=4)
 LARGEST = 256 * 1024
+# The agent ends a command after two minutes; its answer is waited for a little longer.
+ANSWER = 150
+# How a command ended that the agent refused or never answered, where the script would say 2.
+REFUSED = 2
 KEPT = 50
 SHOWN = 10
 
 
 def listening(watch: Watch, now: datetime) -> bool:
+    """Whether a command reaches the server: its agent's link is up, or its script asks."""
+    if watch.computer_id is not None:
+        return link.connected(watch.computer_id)
     return watch.listened_at is not None and now - watch.listened_at < LISTENING
 
 
 def outdated(watch: Watch) -> bool:
     """Whether the server reports with a script that cannot take commands yet."""
+    if watch.computer_id is not None:
+        return False
     return bool(watch.report) and (watch.report.get("version") or 0) < VERSION
 
 
@@ -141,3 +154,42 @@ def ended(watch: Watch, pk: int, code: int, output: str) -> bool:
         ended_at=timezone.now(), code=code, output=output.replace("\0", "")[:LARGEST]
     )
     return done == 1
+
+
+@database
+def _took(pk: int) -> bool:
+    return Command.objects.filter(pk=pk, taken_at=None).update(taken_at=timezone.now()) == 1
+
+
+@database
+def _ended(pk: int, code: int, output: str) -> None:
+    Command.objects.filter(pk=pk, ended_at=None).update(
+        ended_at=timezone.now(), code=code, output=output.replace("\0", "")[:LARGEST]
+    )
+
+
+async def _run(computer, command: Command, account: str) -> None:
+    if not await _took(command.pk):
+        return
+    asked_of = {"of": command.of, "action": command.action, "name": command.name}
+    status, _, answer = await link.requested(
+        computer, "POST", "/v1/server/commands", account, asked_of, wait=ANSWER
+    )
+    said = answer.decode("utf-8", "replace")
+    try:
+        given = json.loads(said) if status == 200 else None
+        code, output = given["code"], given["output"]
+        if type(code) is not int or not -32768 <= code <= 32767 or not isinstance(output, str):
+            raise ValueError(code)
+    except TypeError, KeyError, ValueError:
+        code, output = REFUSED, f"{status} {said}"
+    await _ended(command.pk, code, output)
+
+
+def sent(watch: Watch, command: Command, account: str) -> None:
+    """Hands the command to the agent of a server that has one, beside the link's own loop, on
+    which this is called. One whose link fell meanwhile stays as the script's would: unheard
+    where it was not sent, lost where no answer came."""
+    held = link.current(watch.computer_id)
+    if held is not None:
+        held.started(_run(watch.computer_id, command, account))

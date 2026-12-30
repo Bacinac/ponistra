@@ -113,7 +113,8 @@ export interface Report {
 
 /** `listening` says the server's `ponistra-server listen` waits for commands, `outdated` that
  * its script is older than commands and `older` that it is older than the one Ponistra installs;
- * `ignored` are its faults its administrators ignore. */
+ * `ignored` are its faults its administrators ignore. `computer` is the computer of a server
+ * whose agent reports and takes commands through its link, `listening` then that the link is up. */
 export type Server = Base & {
   kind: 'server';
   report: Report | null;
@@ -122,6 +123,7 @@ export type Server = Base & {
   listening: boolean;
   outdated: boolean;
   older: boolean;
+  computer: string | null;
 };
 
 /** A server's load at one time as a machine's charts draw it, `memory` in bytes; null where its

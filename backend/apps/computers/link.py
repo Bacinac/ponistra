@@ -154,10 +154,11 @@ def answer_of(frame: dict) -> tuple[int, str, bytes]:
 
 
 async def requested(
-    computer, method: str, path: str, account: str, body=None
+    computer, method: str, path: str, account: str, body=None, wait: int = ANSWER
 ) -> tuple[int, str, bytes]:
     """One request of the machine's API through its link, as `account`: the machine's status,
-    content type and body; 503 while the machine is not connected, 504 when it did not answer."""
+    content type and body; 503 while the machine is not connected, 504 when it did not answer
+    within `wait` seconds."""
     held = current(computer)
     if held is None:
         return _error(503, "computer_offline")
@@ -171,7 +172,7 @@ async def requested(
     held.answers[key] = waiting
     try:
         await held.frame(frame)
-        async with asyncio.timeout(ANSWER):
+        async with asyncio.timeout(wait):
             return answer_of(await waiting)
     except ValueError:
         return _error(413, "request_too_large")
@@ -254,8 +255,11 @@ async def _heard(held: Link, text: str) -> None:
 
             from . import faults, seat
 
-            held.started(seat.caught_up(held.computer))
-            held.started(sites.caught_up(held.computer))
+            facts = frame.get("facts")
+            # A Linux server with the agent has no seat and runs no site's network.
+            if not (isinstance(facts, dict) and facts.get("mode") == "server"):
+                held.started(seat.caught_up(held.computer))
+                held.started(sites.caught_up(held.computer))
             faults.changed()
         case "alerts":
             given = frame.get("alerts")
@@ -264,6 +268,15 @@ async def _heard(held: Link, text: str) -> None:
 
                 await database(alerts.received)(held.computer, given)
                 faults.changed()
+        case "report":
+            said = frame.get("report")
+            if isinstance(said, str):
+                from apps.watches import linked
+
+                answer = await database(linked.reported)(held.computer, said, frame.get("replaces"))
+                if answer is not None:
+                    with suppress(LinkDown, ValueError):
+                        await held.frame({"type": "reported", **answer})
         case "response":
             waiting = held.answers.get(frame.get("id"))
             if waiting is not None and not waiting.done():

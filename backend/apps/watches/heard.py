@@ -28,6 +28,9 @@ LARGEST = 512 * 1024
 COURSE = timedelta(minutes=90)
 # The version of `server.sh` this Ponistra installs; a server reporting an older one lacks parts.
 RELEASE = 3
+# A server reports every minute: two reports in a row did not come.
+SILENCE = 150
+SAVED = [*state.WRITTEN, "report", "faults", "ignored"]
 SAMPLED = ("cpu", "memory", "network", "receive", "send", "read", "write")
 
 
@@ -62,7 +65,8 @@ def _job(watch: Watch, request, now) -> None:
         state.down(watch, now, "reported", said)
 
 
-def _server(watch: Watch, sent: str, now) -> None:
+def taken(watch: Watch, sent: str, now) -> None:
+    """A server's report read into its watch, which the caller holds locked and then saves."""
     watch.report = report.read(sent, watch.report)
     watch.faults = report.judged(watch.report, watch.faults, now)
     watch.ignored = ignoring.kept(watch)
@@ -90,14 +94,17 @@ def heard(request, secret: str):
         watch = Watch.objects.select_for_update().filter(pk=found.pk).first()
         if watch is None:
             return _unknown()
+        if watch.computer_id is not None:
+            # Its agent reports through the link now, and a server never reports twice.
+            return _refused(410, "replaced")
         now = timezone.now()
         watch.heard_at = now
         if not watch.paused:
             if server:
-                _server(watch, sent, now)
+                taken(watch, sent, now)
             else:
                 _job(watch, request, now)
-        watch.save(update_fields=[*state.WRITTEN, "report", "faults", "ignored"])
+        watch.save(update_fields=SAVED)
     return JsonResponse({"ok": True})
 
 
@@ -107,7 +114,9 @@ STEP = 1
 
 
 def _listener(secret: str) -> Watch | None:
-    return Watch.objects.filter(digest=digest(secret), kind=Watch.Kind.SERVER).first()
+    return Watch.objects.filter(
+        digest=digest(secret), kind=Watch.Kind.SERVER, computer__isnull=True
+    ).first()
 
 
 @csrf_exempt

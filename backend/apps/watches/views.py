@@ -7,7 +7,9 @@ from django.db import transaction
 from django.http import HttpResponse, JsonResponse
 from django.utils import timezone
 
+from apps.computers import link
 from apps.core.api import Refused, api, body
+from apps.core.asyncdb import database
 from apps.health import faults
 
 from . import checks, commands, heard, ignoring, report, state, tunnels
@@ -40,8 +42,6 @@ FIELDS = {
     Watch.Kind.JOB: {"silence"},
     Watch.Kind.SERVER: set(),
 }
-# A server reports every minute: two reports in a row did not come.
-SILENCE = 150
 OUTAGES = 50
 # A tunnel's keeper tells of it within half a minute.
 TUNNEL_EVERY = 30
@@ -169,6 +169,7 @@ def _server(watch: Watch) -> dict:
         "listening": commands.listening(watch, now),
         "outdated": commands.outdated(watch),
         "older": bool(read) and (read.get("version") or 0) < heard.RELEASE,
+        "computer": watch.computer_id and str(watch.computer_id),
     }
 
 
@@ -207,7 +208,7 @@ def _outage(outage: Outage) -> dict:
 def _whole(watch: Watch) -> dict:
     return {
         **described(watch),
-        "address": heard.address(watch),
+        "address": None if watch.computer_id else heard.address(watch),
         "outages": [_outage(each) for each in watch.outages.all()[:OUTAGES]],
         **(
             {"commands": commands.recent(watch, timezone.now()), "points": _points(watch)}
@@ -233,7 +234,7 @@ def watches(request):
     if kind not in POLLED:
         heard.given(watch)
     if kind == Watch.Kind.SERVER:
-        watch.silence = SILENCE
+        watch.silence = heard.SILENCE
     watch.save()
     return JsonResponse(_whole(watch), status=201)
 
@@ -266,6 +267,7 @@ def watch(request, pk: int):
     return JsonResponse(_whole(found))
 
 
+@database
 def _administered(request, pk: int) -> Watch:
     _administrator(request.user)
     found = Watch.objects.filter(pk=pk, kind=Watch.Kind.SERVER).first()
@@ -275,20 +277,24 @@ def _administered(request, pk: int) -> Watch:
 
 
 @api("GET", "POST")
-def server_commands(request, pk: int):
-    """The commands last asked of a server, and a new one (`commands.asked`)."""
-    found = _administered(request, pk)
+async def server_commands(request, pk: int):
+    """The commands last asked of a server, and a new one (`commands.asked`), which a server with
+    the agent takes through its link at once."""
+    found = await _administered(request, pk)
     now = timezone.now()
     if request.method == "GET":
-        return JsonResponse({"commands": commands.recent(found, now)})
-    command = commands.asked(found, request.user, body(request))
+        return JsonResponse({"commands": await database(commands.recent)(found, now)})
+    command = await database(commands.asked)(found, request.user, body(request))
+    if found.computer_id is not None:
+        commands.sent(found, command, link.account(request.user))
     return JsonResponse(commands.described(command, now, output=True), status=201)
 
 
 @api("GET")
 def server_command(request, pk: int, command: int):
     """One command with what it printed."""
-    found = Command.objects.filter(pk=command, watch=_administered(request, pk)).first()
+    _administrator(request.user)
+    found = Command.objects.filter(pk=command, watch=pk, watch__kind=Watch.Kind.SERVER).first()
     if found is None:
         raise Refused(404, "not_found")
     return JsonResponse(commands.described(found, timezone.now(), output=True))
