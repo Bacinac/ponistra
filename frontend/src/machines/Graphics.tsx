@@ -7,7 +7,18 @@ import type { GPUCard, GPUConsumer } from './contract';
 import { amount, table } from './parts';
 import { useFormats } from './words';
 
-const columns = ['compute', 'video', 'render', 'vram'] as const;
+const metrics = [
+  'gpu',
+  'sm',
+  'compute',
+  'video',
+  'render',
+  'encode',
+  'decode',
+  'vram',
+  'used',
+] as const;
+type Columns = (typeof metrics)[number][];
 
 export function Graphics({ guest }: { guest?: string }) {
   const { data } = usePressure();
@@ -16,21 +27,29 @@ export function Graphics({ guest }: { guest?: string }) {
   );
 }
 
-function Cells({ values }: { values: Record<string, number> }) {
+function Cells({ columns, values }: { columns: Columns; values: Record<string, number> }) {
   const { formatAmount } = useI18n();
   const format = useFormats();
   return columns.map((key) => (
     <td className={amount} key={key}>
       {values[key] === undefined
         ? '—'
-        : key === 'vram'
+        : key === 'vram' || key === 'used'
           ? format.gb(values[key])
           : formatAmount(values[key])}
     </td>
   ));
 }
 
-function Consumer({ row, children }: { row: GPUConsumer; children: GPUConsumer[] }) {
+function Consumer({
+  columns,
+  row,
+  children,
+}: {
+  columns: Columns;
+  row: GPUConsumer;
+  children: GPUConsumer[];
+}) {
   const { t } = useI18n();
   const [open, setOpen] = useState(false);
   const title =
@@ -50,7 +69,7 @@ function Consumer({ row, children }: { row: GPUConsumer; children: GPUConsumer[]
             title
           )}
         </td>
-        <Cells values={row.values} />
+        <Cells columns={columns} values={row.values} />
       </tr>
       {open &&
         children.map((item) => (
@@ -58,21 +77,33 @@ function Consumer({ row, children }: { row: GPUConsumer; children: GPUConsumer[]
             <td className="pl-4 text-muted">
               {item.process} · {item.pid}
             </td>
-            <Cells values={item.values} />
+            <Cells columns={columns} values={item.values} />
           </tr>
         ))}
     </>
   );
 }
 
+function physicalValues(card: GPUCard): Record<string, number> | undefined {
+  if (card.model || card.total?.vram === undefined) return card.total;
+  const { vram, ...rest } = card.total;
+  return { ...rest, used: vram };
+}
+
 export function GraphicsCard({ card, guest }: { card: GPUCard; guest?: string }) {
   const { t } = useI18n();
   const format = useFormats();
   const rows = card.consumers.filter((row) => guest === undefined || row.guest === guest);
-  if (!rows.length && (guest !== undefined || !card.total)) return null;
+  const total = physicalValues(card);
+  const columns = metrics.filter(
+    (key) =>
+      (guest === undefined && (total?.[key] !== undefined || card.observed?.[key] !== undefined)) ||
+      rows.some((row) => row.values[key] !== undefined),
+  );
+  if (!columns.length) return null;
   return (
     <Headed
-      heading={`GPU · ${card.pci}`}
+      heading={`${card.model ?? 'GPU'} · ${card.pci}${card.total?.capacity ? ` · ${format.gb(card.total.capacity)} GB` : ''}`}
       action={<span className="text-xs text-muted">{format.date(card.at)}</span>}
     >
       <Wide>
@@ -82,14 +113,17 @@ export function GraphicsCard({ card, guest }: { card: GPUCard; guest?: string })
               <th>{t('machine.gpu.consumer')}</th>
               {columns.map((key) => (
                 <th className="text-right!" key={key}>
-                  {t(`machine.gpu.${key}`)} {key === 'vram' ? 'GB' : '%'}
+                  {key === 'used' || (key === 'vram' && card.model)
+                    ? 'VRAM'
+                    : t(`machine.gpu.${key}`)}{' '}
+                  {key === 'vram' || key === 'used' ? 'GB' : '%'}
                 </th>
               ))}
             </tr>
           </thead>
           <tbody>
             {rows
-              .filter((row) => !row.pid && (guest !== undefined || !row.container))
+              .filter((row) => !row.pid && (guest !== undefined || !row.guest || !row.container))
               .map((row) =>
                 guest === undefined && row.guest ? (
                   <tr key={row.guest}>
@@ -98,10 +132,10 @@ export function GraphicsCard({ card, guest }: { card: GPUCard; guest?: string })
                         {row.guest}
                       </TextLink>
                     </td>
-                    <Cells values={row.values} />
+                    <Cells columns={columns} values={row.values} />
                   </tr>
                 ) : (
-                  <Consumer key={`${row.container}-${row.shared}`} row={row}>
+                  <Consumer columns={columns} key={`${row.container}-${row.shared}`} row={row}>
                     {rows.filter(
                       (item) =>
                         item.pid &&
@@ -115,13 +149,13 @@ export function GraphicsCard({ card, guest }: { card: GPUCard; guest?: string })
             {guest === undefined && card.observed && (
               <tr className="font-medium">
                 <td>{t('machine.gpu.observed')}</td>
-                <Cells values={card.observed} />
+                <Cells columns={columns} values={card.observed} />
               </tr>
             )}
-            {guest === undefined && card.total && (
+            {guest === undefined && total && (
               <tr className="font-medium">
                 <td>{t('machine.gpu.total')}</td>
-                <Cells values={card.total} />
+                <Cells columns={columns} values={total} />
               </tr>
             )}
           </tbody>

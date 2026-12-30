@@ -11,6 +11,8 @@ Linux server bez Ponistra OS-a svake minute sam javlja svoje stanje Ponistri i s
 
 Izbornik na stranici servera nudi {t:watches.edit} za naziv, {t:docker.pause} i {t:watches.remove}. Prije uklanjanja pokrenite na serveru i {t:watches.uninstall}; ta naredba radi i nakon što je server uklonjen iz Ponistre.
 
+Kad izvještaj sadrži podatke o grafici, svaka PCI adresa ima svoju tablicu. Proširite kontejner za prikaz procesa. {t:machine.gpu.gpu} prikazuje opterećenje cijele kartice, a {t:machine.gpu.sm} aktivnost NVIDIA multiprocesora. {t:machine.gpu.encode} i {t:machine.gpu.decode} prikazuju opterećenje pri obradi videa. Crtica označava da nema očitanja. Proces koji koristi dvije kartice prikazuje se na obje. Skripta za izvještavanje ne prikuplja podatke o grafici.
+
 ## Kako radi
 
 Naredba postavlja skriptu `/usr/local/sbin/ponistra-server`, njezinu tajnu adresu u `/etc/ponistra-server.conf`, systemd timer i uslugu `ponistra-server-listen`. Skripta šalje stanje HTTPS-om prema Ponistri, a usluga na istoj adresi čeka naredbu, pa oboje radi i iza vatrozida: vezu otvara samo server. Server izvršava samo {t:docker.start}, {t:docker.stop}, {t:docker.restart} i {t:docker.logs} kontejnera te {t:docker.restart} i {t:docker.logs} usluge, svako ime provjeri prije izvršavanja i javi kako je završilo. Ponistra na server ne ulazi i skriptu ne mijenja sama; novu verziju postavlja ista naredba. Server sa skriptom starijom od naredbi to glasno kaže na svojoj stranici i ne nudi nijednu dok se na njemu ponovno ne pokrene naredba za instalaciju.

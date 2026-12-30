@@ -4,6 +4,7 @@ import { useSession } from '../auth';
 import { isMessageKey, useI18n } from '../i18n';
 import type { MessageKey } from '../i18n/hr';
 import type { Severity } from '../computers/data';
+import type { GPUCard } from '../machines/contract';
 import type { Said } from '../machines/Line';
 import { errorMessage } from '../tree';
 
@@ -79,6 +80,7 @@ export type Docker = Counts &
 
 /** A server's last report, null for each part it could not read or does not have. */
 export interface Report {
+  gpus?: GPUCard[] | null;
   host: string | null;
   system: string | null;
   kernel: string | null;

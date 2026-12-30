@@ -11,6 +11,8 @@ A Linux server without Ponistra OS reports its own state to Ponistra every minut
 
 The menu on the server's page offers {t:watches.edit} for the name, {t:docker.pause} and {t:watches.remove}. Before removing it, also run {t:watches.uninstall} on the server; that command works after the server was removed from Ponistra too.
 
+When the report includes graphics data, each PCI address has its own table. Expand a container to see its processes. {t:machine.gpu.gpu} measures whole-card activity. {t:machine.gpu.sm} measures NVIDIA streaming multiprocessor activity. {t:machine.gpu.encode} and {t:machine.gpu.decode} show video engine activity. A dash means no reading. A process using two cards appears on both. The reporting script does not collect GPU data.
+
 ## How it works
 
 The command sets up the script `/usr/local/sbin/ponistra-server`, its secret address in `/etc/ponistra-server.conf`, a systemd timer and the service `ponistra-server-listen`. The script sends the state to Ponistra over HTTPS, and the service waits at the same address for a command, so both work behind a firewall too: only the server opens a connection. The server runs only {t:docker.start}, {t:docker.stop}, {t:docker.restart} and {t:docker.logs} of a container and {t:docker.restart} and {t:docker.logs} of a service, checks each name before it runs it and sends back how it ended. Ponistra does not sign in to the server and does not change the script by itself; the same command sets up a new version. A server whose script is older than commands says so loudly on its page and offers none until the install command is run there again.

@@ -353,6 +353,40 @@ def told(**changed) -> str:
     )
 
 
+def test_gpu_report():
+    row = dict(
+        guest="",
+        container="abc",
+        name="detector",
+        pid=42,
+        process="python",
+        shared=False,
+        values={"sm": 0},
+    )
+    cards = [
+        {
+            "pci": "0000:08:00.0",
+            "at": "2026-12-30T10:20:00Z",
+            "model": "Tesla P100",
+            "consumers": [row],
+            "total": {"gpu": 32},
+        }
+    ]
+    assert report.read(told(gpus=json.dumps(cards)), {})["gpus"] == cards
+    assert report.read(told(), {})["gpus"] is None
+    for bad in (
+        None,
+        "{}",
+        "[null]",
+        json.dumps(cards * 2),
+        json.dumps(cards).replace('"sm": 0', '"sm": NaN'),
+    ):
+        read = report.read(told(gpus=bad), {})
+        assert read["gpus"] is None
+        assert "gpus" in read["unread"]
+        assert read["containers"]
+
+
 def test_a_server_posts_its_state_and_the_next_report_measures_it(client, admin):
     server = made(client, kind="server", name="web")
     own = f"/api/watches/{server['id']}"

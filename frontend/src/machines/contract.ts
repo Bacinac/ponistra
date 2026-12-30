@@ -359,6 +359,7 @@ export interface GPUConsumer {
  * Short-lived clients may disappear between scans.
  */
 export interface GPUCard {
+  model?: string;
   pci: string;
   at: string;
   total?: Record<string, number>;

@@ -351,6 +351,7 @@ class GPUConsumer(TypedDict):
 
 
 class GPUCard(TypedDict):
+    model: NotRequired[str]
     pci: str
     at: str
     total: NotRequired[dict[str, float]]

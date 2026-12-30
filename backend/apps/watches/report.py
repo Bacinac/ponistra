@@ -2,6 +2,8 @@
 print, in parts, and every share, threshold and verdict is made here. A part the server does not
 have or could not read is None, never in order."""
 
+import json
+import math
 import re
 from collections.abc import Callable
 from datetime import datetime, timedelta
@@ -220,6 +222,46 @@ def _rate(now: dict, before: dict, key: str) -> float | None:
     return grown / passed if passed > 0 and grown >= 0 else None
 
 
+def _gpus(said: str) -> list[dict]:
+    def counters(values: object) -> bool:
+        return isinstance(values, dict) and all(
+            type(n) in (int, float) and math.isfinite(n) and n >= 0 for n in values.values()
+        )
+
+    try:
+        cards = json.loads(said)
+        if not isinstance(cards, list):
+            raise ValueError("invalid GPU report")
+        slots = set()
+        for card in cards:
+            if (
+                not isinstance(card, dict)
+                or not re.fullmatch(r"[a-f0-9]{4}:[a-f0-9]{2}:[a-f0-9]{2}[.][0-7]", card["pci"])
+                or card["pci"] in slots
+                or datetime.fromisoformat(card["at"]).tzinfo is None
+                or not isinstance(card.get("model", ""), str)
+                or not counters(card.get("total", {}))
+                or not counters(card.get("observed", {}))
+                or not isinstance(card["consumers"], list)
+            ):
+                raise ValueError("invalid GPU card")
+            slots.add(card["pci"])
+            for row in card["consumers"]:
+                if (
+                    not isinstance(row, dict)
+                    or row["guest"] != ""
+                    or not all(isinstance(row[k], str) for k in ("container", "name", "process"))
+                    or not isinstance(row["shared"], bool)
+                    or type(row["pid"]) is not int
+                    or not 0 <= row["pid"] < 2**31
+                    or not counters(row["values"])
+                ):
+                    raise ValueError("invalid GPU consumer")
+    except (TypeError, RecursionError) as error:
+        raise ValueError("invalid GPU report") from error
+    return cards
+
+
 def read(sent: str, before: dict) -> dict:
     """The report as the pages show it, with the counters the next one is measured against;
     `before` is the last one."""
@@ -286,6 +328,7 @@ def read(sent: str, before: dict) -> dict:
         "units": of("units", _units),
         "restart": of("restart", lambda said: said == "yes"),
         "containers": containers,
+        "gpus": of("gpus", _gpus),
         "version": of("version", int),
         "unread": sorted(set(unread)),
         "counters": counters,
