@@ -20,7 +20,7 @@ def kept(value) -> tuple[str, bytes]:
     return "sha256:" + hashlib.sha256(given).hexdigest(), given
 
 
-def registry(monkeypatch, versions=("0.2.226", "0.2.226"), spoiled: str = "") -> dict:
+def registry(monkeypatch, versions=("0.2.236", "0.2.236"), spoiled: str = "") -> dict:
     """A registry that keeps the agent of two platforms; `spoiled` is a path it gives other
     bytes for."""
     held, platforms = {}, {}
@@ -72,7 +72,7 @@ def test_a_new_server_reads_its_install_script_with_a_code_that_waits(monkeypatc
     for line in (
         "ponistra='https://ponistra.example'",
         f"code='{made['code']}'",
-        "version='0.2.226'",
+        "version='0.2.236'",
         f"x86_64 | amd64) digest='{kept_there['amd64']}' ;;",
         f"aarch64 | arm64) digest='{kept_there['arm64']}' ;;",
     ):
@@ -97,7 +97,10 @@ def test_a_new_server_reads_its_install_script_with_a_code_that_waits(monkeypatc
 @pytest.mark.parametrize(
     "wrongly",
     [
-        {"versions": ("0.2.226", "0.2.225")},
+        {"versions": ("0.2.236", "0.2.235")},
+        {"versions": ("0.2.200", "0.2.200")},
+        {"versions": ("0.2.235", "0.2.235")},
+        {"versions": ("0.1.999", "0.1.999")},
         {"versions": ("1.0'; reboot; '", "1.0'; reboot; '")},
         {"spoiled": "manifests/sha256:"},
         {"spoiled": "blobs/"},
@@ -111,3 +114,13 @@ def test_no_script_is_served_while_the_registry_does_not_name_one_checked_agent(
     answer = Client().get(f"/api/computers/server/{made['code']}/install.sh")
     assert answer.status_code == 503 and answer["Content-Type"].startswith("text/plain")
     assert b"main()" not in answer.content
+
+
+@pytest.mark.parametrize("version", ["0.2.236", "0.2.237", "0.3.0", "1.0"])
+def test_the_script_is_served_from_the_first_agent_that_keeps_the_script_until_confirmed(
+    monkeypatch, version
+):
+    registry(monkeypatch, versions=(version, version))
+    made = administrator().post("/api/computers/server").json()
+    answer = Client().get(f"/api/computers/server/{made['code']}/install.sh")
+    assert answer.status_code == 200 and f"version='{version}'" in answer.content.decode()

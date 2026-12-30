@@ -31,6 +31,9 @@ INDEX = "application/vnd.oci.image.index.v1+json"
 MANIFEST = "application/vnd.oci.image.manifest.v1+json"
 VERSION = re.compile(r"\d+(\.\d+){1,3}")
 DIGEST = re.compile(r"sha256:[0-9a-f]{64}")
+# The first agent that names the script it replaces and removes it only once Ponistra confirmed
+# its report (`watches.linked`); an older one would take the script away at enrolment.
+FLOOR = (0, 2, 236)
 TIMEOUT = 10
 # How long what the registry said is offered before it is asked again.
 KEPT = 600
@@ -135,6 +138,12 @@ async def install(request, code: str):
         agent = await offered()
     except OSError as error:
         return _said(503, f"Ponistra cannot name the agent's program now: {error}.")
+    if tuple(int(each) for each in agent["version"].split(".")) < FLOOR:
+        least = ".".join(str(each) for each in FLOOR)
+        return _said(
+            503,
+            f"The published agent is {agent['version']}; Ponistra installs none before {least}.",
+        )
     if "'" in settings.PUBLIC_URL:
         return _said(503, "Ponistra's own address does not read.")
     script = SCRIPT.read_text()
