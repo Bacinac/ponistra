@@ -163,9 +163,18 @@ async def test_the_script_is_replaced_only_by_the_server_that_holds_its_address(
     await browser.aforce_login(staff.user)
     async with create_task_group() as tg:
         agent = await linked(made, tg)
+        # A paused watch reads nothing, so it is neither handed over nor confirmed.
+        own = f"/api/watches/{watch['id']}"
+        paused = {"type": "reported", "replaced": False, "error": "paused"}
+        await browser.patch(own, {"paused": True}, content_type=JSON)
+        reports(agent, told(**LATER), replaces=watch["address"])
+        assert await agent.frame() == paused
+        assert await sync_to_async(Watch.objects.filter(computer__isnull=False).count)() == 0
+        assert await sync_to_async(Sample.objects.count)() == 1
+        await browser.patch(own, {"paused": False}, content_type=JSON)
         reports(agent, told(**LATER), replaces=watch["address"])
         assert await agent.frame() == {"type": "reported", "replaced": True}
-        shown = (await browser.get(f"/api/watches/{watch['id']}")).json()
+        shown = (await browser.get(own)).json()
         # The watch with what it kept is the computer's, measured against the script's last.
         assert (shown["computer"], shown["name"]) == (made["id"], "Rack")
         assert [each["cpu"] for each in shown["points"]] == [None, 50.0]
@@ -177,6 +186,14 @@ async def test_the_script_is_replaced_only_by_the_server_that_holds_its_address(
         assert await sync_to_async(Sample.objects.count)() == 2
         reports(agent, told(**LATER), replaces=watch["address"])
         assert await agent.frame() == {"type": "reported", "replaced": True}
+        # Paused once it is the computer's, it still confirms no report it did not read.
+        await browser.patch(own, {"paused": True}, content_type=JSON)
+        reports(agent, told(host="unread"), replaces=watch["address"])
+        assert await agent.frame() == paused
+        await browser.patch(own, {"paused": False}, content_type=JSON)
+        reports(agent, told(**LATER), replaces=watch["address"])
+        assert await agent.frame() == {"type": "reported", "replaced": True}
+        assert (await browser.get(own)).json()["report"]["host"] == "web"
 
         second = await linked(other, tg)
         reports(second, told(), replaces=watch["address"])

@@ -559,6 +559,7 @@ export type KeyPlace = '' | 'machine' | 'ponistra';
 
 /** Status is the link as the machine's page shows it. */
 export interface PonistraLink {
+  replacement?: string;
   state: LinkState;
   url?: string;
   id?: string;

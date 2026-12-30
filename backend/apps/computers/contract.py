@@ -545,6 +545,7 @@ type KeyPlace = Literal[
 
 
 class PonistraLink(TypedDict):
+    replacement: NotRequired[str]
     state: LinkState
     url: NotRequired[str]
     id: NotRequired[str]

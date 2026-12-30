@@ -40,6 +40,10 @@ def _replaced(computer: Computer, own: Watch | None, replaces: str) -> tuple[dic
         return _refused("another_server"), own
     if own is not None and own.pk != script.pk:
         return _refused("has_record"), own
+    if script.paused:
+        # A paused watch reads no report, so there is none to confirm: the script stays, and the
+        # report makes no other watch that the script's would later be refused for.
+        return _refused("paused"), None
     if script.computer_id is None:
         script.computer = computer
         script.save(update_fields=["computer"])
@@ -50,7 +54,8 @@ def _replaced(computer: Computer, own: Watch | None, replaces: str) -> tuple[dic
 def reported(pk, sent: str, replaces: object = None) -> dict | None:
     """Reads a report a computer's link carried into its watch, made at its first one. What the
     link answers a server that named its script (`replaces`): `replaced` once the script's watch
-    is this computer's and holds this report, or why it is not; None where nothing is answered."""
+    is this computer's and holds this report, or why it is not (`paused` while the watch is, when
+    the report is not read at all); None where nothing is answered."""
     if len(sent.encode()) > heard.LARGEST or not report.parts(sent):
         log.warning("computer %s sent what is not a report", pk)
         return None
@@ -63,6 +68,8 @@ def reported(pk, sent: str, replaces: object = None) -> dict | None:
         answer = None
         if isinstance(replaces, str) and replaces:
             answer, watch = _replaced(computer, watch, replaces)
+            if watch is None and answer["error"] == "paused":
+                return answer
         if watch is None:
             watch = Watch.objects.create(
                 kind=Watch.Kind.SERVER,
