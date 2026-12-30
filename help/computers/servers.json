@@ -33,7 +33,7 @@
     "backend/apps/watches/heard.py#SILENCE": "abeb5b1e4ec7",
     "backend/apps/watches/server.sh": "c1b2516d80b1",
     "backend/apps/watches/linked.py#reported": "829791c5fec4",
-    "backend/apps/computers/server.py#install": "11760cf03ebe",
+    "backend/apps/computers/server.py#install": "140cbcc32651",
     "backend/apps/computers/server.py#offered": "77ead7a82ccf"
   }
 }

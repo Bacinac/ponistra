@@ -100,6 +100,7 @@ def test_a_new_server_reads_its_install_script_with_a_code_that_waits(monkeypatc
         {"versions": ("0.2.236", "0.2.235")},
         {"versions": ("0.2.200", "0.2.200")},
         {"versions": ("0.2.235", "0.2.235")},
+        {"versions": ("0.2.235.9", "0.2.235.9")},
         {"versions": ("0.1.999", "0.1.999")},
         {"versions": ("1.0'; reboot; '", "1.0'; reboot; '")},
         {"spoiled": "manifests/sha256:"},
@@ -116,7 +117,7 @@ def test_no_script_is_served_while_the_registry_does_not_name_one_checked_agent(
     assert b"main()" not in answer.content
 
 
-@pytest.mark.parametrize("version", ["0.2.236", "0.2.237", "0.3.0", "1.0"])
+@pytest.mark.parametrize("version", ["0.2.236", "0.2.236.1", "0.2.237", "0.3.0", "1.0"])
 def test_the_script_is_served_from_the_first_agent_that_keeps_the_script_until_confirmed(
     monkeypatch, version
 ):
