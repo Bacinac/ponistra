@@ -309,6 +309,40 @@ def _kept(event: Event, response: str) -> None:
     events.revise(event, event.master or event)
 
 
+def served(event: Event) -> bool:
+    """Whether the event is a meeting held in a folder of the organisation's server, which
+    deletes it there; an invitation still standing in for its meeting is not."""
+    whole = event.master or event
+    return whole.calendar.kind == Calendar.Kind.ORGANISATION and not notes.standing(whole)
+
+
+def _dropped_on_server(account: Account, password: str, feed: Feed, item: str) -> None:
+    with activesync_sync.session(account, password) as client:
+        activesync.removed(client, feed, item)
+
+
+def _feed_of(event: Event) -> tuple[Account, str, Feed]:
+    account = event.calendar.account
+    login, _ = signin.login(account)
+    return account, login.password, Feed.objects.get(account=account, calendar=event.calendar)
+
+
+async def removed(event: Event) -> None:
+    """The meeting of the organisation's calendar deleted for the user alone, a series whole:
+    on the server, which takes it from their every device, then here."""
+    whole = event.master or event
+    account, password, feed = await database(_feed_of)(whole)
+    try:
+        await waited(
+            partial(
+                _dropped_on_server, account, password, feed, activesync.server_id_of(whole.href)
+            )
+        )
+    except Failed as failed:
+        raise Refused(502, failed.code) from None
+    await database(events.deleted)(whole)
+
+
 async def answered(user, event: Event, response: str, language: str) -> None:
     """The user's answer to the meeting, given to whoever asked: the organisation's server for
     a meeting of its calendar, else the organizer by mail from the account they were asked at;

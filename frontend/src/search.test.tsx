@@ -116,6 +116,7 @@ test('events, tasks and people stand in the box in their groups, and a hit opens
     response: '',
     reminders: [],
     read_only: false,
+    removable: true,
     resources: [],
   };
   const task = {

@@ -39,7 +39,7 @@ Događaj se sprema u odabrani kalendar i odmah se vidi na svim vašim uređajima
 
 Sastanak u Ponistri otvara se uz vaš rad u zasebnom prozoru, a sastanak druge usluge u novoj kartici. Sastanak može dodati ili ukloniti samo organizator događaja, i to dok poveznica nije upisana u mjesto ili opis.
 
-Događaj kalendara organizacije samo se čita: prozor ima naslov {t:calendar.event}, polja su onemogućena, a novi zadatak iz njega i dalje možete otvoriti.
+Događaj kalendara organizacije ne može se mijenjati: prozor ima naslov {t:calendar.event}, polja su onemogućena, a novi zadatak iz njega i dalje možete otvoriti. Možete ga obrisati gumbom {t:calendar.delete}: Ponistra ga briše na poslužitelju organizacije, pa nestaje iz vašeg kalendara na svakom uređaju. Pozivnica koja još čeka vaš odgovor nema taj gumb.
 
 ## Ograničenja
 

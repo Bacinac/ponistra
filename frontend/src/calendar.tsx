@@ -120,6 +120,7 @@ const SHOWN_IN_CELL = 3;
 const REMINDERS = ['', '0', '5', '10', '15', '30', '60', '120', '1440'] as const;
 const SCOPES = ['this', 'following', 'all'] as const;
 type Scope = (typeof SCOPES)[number];
+const WHOLE: readonly Scope[] = ['all'];
 
 function fromDay(day: string): Date {
   const [year, month, date] = day.split('-').map(Number);
@@ -1440,6 +1441,7 @@ function EventForm({
   const [asking, setAsking] = useState<'save' | 'delete' | null>(null);
   const [tasking, setTasking] = useState(false);
   const readOnly = detail?.read_only ?? false;
+  const removable = detail?.removable ?? false;
   const recurring = occurrence?.recurring ?? false;
   const ours = callable(detail);
   const worded =
@@ -1906,7 +1908,7 @@ function EventForm({
         )}
         {error && <p className="text-sm text-danger">{errorMessage(error, t)}</p>}
         <div className="flex flex-wrap justify-end gap-2">
-          {occurrence && !readOnly && (
+          {occurrence && removable && (
             <IconButton
               label={t('calendar.delete')}
               onClick={() => (needsScope ? setAsking('delete') : remove.mutate(null))}
@@ -1920,7 +1922,7 @@ function EventForm({
             <IconButton
               label={t('tasks.fromEvent')}
               onClick={() => setTasking(true)}
-              className={readOnly ? 'mr-auto' : undefined}
+              className={removable ? undefined : 'mr-auto'}
             >
               <ListTodo size={18} aria-hidden />
             </IconButton>
@@ -1954,6 +1956,7 @@ function EventForm({
       {asking && (
         <ScopeDialog
           deleting={asking === 'delete'}
+          scopes={readOnly ? WHOLE : SCOPES}
           onPick={(scope) => {
             setAsking(null);
             if (asking === 'delete') remove.mutate(scope);
@@ -2012,15 +2015,17 @@ function statusKey(status: string): 'accepted' | 'declined' | 'tentative' | 'nee
 
 function ScopeDialog({
   deleting,
+  scopes,
   onPick,
   onClose,
 }: {
   deleting: boolean;
+  scopes: readonly Scope[];
   onPick: (scope: Scope) => void;
   onClose: () => void;
 }) {
   const { t } = useI18n();
-  const [scope, setScope] = useState<Scope>('this');
+  const [scope, setScope] = useState<Scope>(scopes[0]);
   const name = useId();
   return (
     <Modal
@@ -2035,7 +2040,7 @@ function ScopeDialog({
         className="flex flex-col gap-4"
       >
         <div role="radiogroup" aria-label={t('calendar.scope')} className="flex flex-col gap-2">
-          {SCOPES.map((each) => (
+          {scopes.map((each) => (
             <label key={each} className="flex items-center gap-2 text-sm">
               <Radio
                 name={name}

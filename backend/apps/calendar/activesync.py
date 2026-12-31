@@ -1,6 +1,6 @@
 """An ActiveSync account's calendars (D15, S4): each calendar folder of its hierarchy is an
-organisation calendar here, read and refreshed by Sync as its mail is, never changed. A reply
-to its invitation goes back through the server (S4-3)."""
+organisation calendar here, read and refreshed by Sync as its mail is. Two things go back
+through the server: a reply to its invitation (S4-3) and a meeting the user deletes."""
 
 import base64
 import struct
@@ -12,7 +12,7 @@ from zoneinfo import ZoneInfo
 from django.conf import settings
 from django.db import transaction
 
-from apps.mail.activesync.client import Session
+from apps.mail.activesync.client import Session, syncing
 from apps.mail.activesync.wbxml import Element
 from apps.mail.activesync.wbxml import element as e
 from apps.mail.imap import Failed
@@ -462,30 +462,55 @@ def caught_up(client: Session, feed: Feed) -> None:
     if calendar is None:
         return
     while True:
-        more = ()
-        if feed.key:
-            window = e("AirSync:WindowSize", str(WINDOW))
-            more = (e("AirSync:GetChanges", "1"), window, OPTIONS)
-        answer = client.command("Sync", _sync(feed, feed.key or "0", *more))
-        collection = answer.find("Collections/Collection")
-        if collection is None:
+        with syncing(feed.account_id):
+            feed.refresh_from_db(fields=["key"])
+            more = ()
+            if feed.key:
+                window = e("AirSync:WindowSize", str(WINDOW))
+                more = (e("AirSync:GetChanges", "1"), window, OPTIONS)
+            answer = client.command("Sync", _sync(feed, feed.key or "0", *more))
+            collection = answer.find("Collections/Collection")
+            if collection is None:
+                return
+            status = collection.text("Status")
+            if status == "3":
+                # The server no longer knows the key: the folder comes again from nothing, each
+                # event replacing the one it is.
+                Feed.objects.filter(pk=feed.pk).update(key="")
+                continue
+            if status != "1":
+                raise Failed("activesync_unreachable")
+            commands = collection.find("Commands")
+            if commands is not None:
+                _applied(calendar, list(commands))
+            feed.key = collection.text("SyncKey")
+            Feed.objects.filter(pk=feed.pk).update(key=feed.key, error="")
+            if more and collection.find("MoreAvailable") is None:
+                return
+
+
+def removed(client: Session, feed: Feed, server_id: str) -> None:
+    """Deletes the meeting from the folder on the organisation's server, so it leaves every
+    device of the user; a meeting the server no longer has is gone already."""
+    gone = e("AirSync:Commands", e("AirSync:Delete", e("AirSync:ServerId", server_id)))
+    for _ in range(2):
+        caught_up(client, feed)
+        with syncing(feed.account_id):
+            feed.refresh_from_db(fields=["key"])
+            answer = client.command(
+                "Sync", _sync(feed, feed.key or "0", e("AirSync:GetChanges", "0"), gone)
+            )
+            collection = answer.find("Collections/Collection")
+            status = collection.text("Status") if collection is not None else ""
+            if status == "3":
+                Feed.objects.filter(pk=feed.pk).update(key="")
+                continue
+            # Status 8 of a Sync command is an object the server does not have.
+            if status != "1" or collection.text("Responses/Delete/Status") not in ("", "8"):
+                raise Failed("activesync_refused")
+            Feed.objects.filter(pk=feed.pk).update(key=collection.text("SyncKey"))
             return
-        status = collection.text("Status")
-        if status == "3":
-            # The server no longer knows the key: the folder comes again from nothing, each event
-            # replacing the one it is.
-            Feed.objects.filter(pk=feed.pk).update(key="")
-            feed.key = ""
-            continue
-        if status != "1":
-            raise Failed("activesync_unreachable")
-        commands = collection.find("Commands")
-        if commands is not None:
-            _applied(calendar, list(commands))
-        feed.key = collection.text("SyncKey")
-        Feed.objects.filter(pk=feed.pk).update(key=feed.key, error="")
-        if more and collection.find("MoreAvailable") is None:
-            return
+    raise Failed("activesync_refused")
 
 
 def responded(

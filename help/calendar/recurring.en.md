@@ -21,7 +21,7 @@ An event that repeats every day, week, month or year you enter once, and Ponistr
 
 Repeating by the weekday's place in the month is offered from the start day: for the month's fifth such day the last is offered, and for a last one that is also the fourth both are offered. Days off are the weekend and the public holidays of the installation's country, and the days its administrator closes. An occurrence that would move to a day where the series already has one is left out.
 
-{t:calendar.scope.this} changes only that occurrence, and the rest of the series stays as it was. {t:calendar.scope.following} splits the series in two: the one so far ends before that occurrence, and a new one begins with it, carrying your changes. {t:calendar.scope.all} changes the whole series; if you move the time, every occurrence moves.
+{t:calendar.scope.this} changes only that occurrence, and the rest of the series stays as it was. {t:calendar.scope.following} splits the series in two: the one so far ends before that occurrence, and a new one begins with it, carrying your changes. {t:calendar.scope.all} changes the whole series; if you move the time, every occurrence moves. A recurring event of an organisation calendar is deleted only as a whole, so the {t:calendar.deleteRecurring} window offers it {t:calendar.scope.all} alone.
 
 Calendars on a phone and in other programs know nothing of Ponistra's days off, so they are sent where each occurrence really falls for the next ten years.
 

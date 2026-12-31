@@ -7,6 +7,7 @@ import http.client
 import ssl
 import threading
 from collections.abc import Callable
+from contextlib import contextmanager
 from dataclasses import dataclass, field
 from urllib.parse import urlencode, urlsplit
 
@@ -236,3 +237,15 @@ class Session:
             raise Failed("activesync_refused")
         self.policy = key
         self.remember(key)
+
+
+_locks: dict[int, threading.Lock] = {}
+
+
+@contextmanager
+def syncing(account_id: int):
+    """One Sync at a time for the account: each takes the folder's key the last one left."""
+    with _guard:
+        lock = _locks.setdefault(account_id, threading.Lock())
+    with lock:
+        yield

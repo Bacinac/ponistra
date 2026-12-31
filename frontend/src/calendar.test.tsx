@@ -146,3 +146,93 @@ test('Danas waits while today is shown, and a calendar is saved only once it cha
   await user.click(within(dialog).getAllByRole('radio')[2]);
   expect(save).toHaveProperty('disabled', false);
 });
+
+test("a meeting of the organisation's calendar is deleted as a whole series, never changed", async () => {
+  const deleted: string[] = [];
+  serve({
+    'GET /api/calendar': () => ({
+      calendars: [
+        { id: 3, name: 'Calendar', color: 2, kind: 'organisation', read_only: true, account: 9 },
+      ],
+      next_color: 0,
+      unfollowed: [],
+      failed: [],
+      zone: 'Europe/Zagreb',
+    }),
+    'GET /api/calendar/days-off': () => ({ days_off: [] }),
+    'GET /api/calendar/resources': () => ({ resources: [] }),
+    'GET /api/tasks': () => ({ tasks: [] }),
+    'GET /api/calendar/events': () => ({
+      events: deleted.length
+        ? []
+        : [
+            {
+              event: 21,
+              master: 21,
+              calendar: 3,
+              recurrence_id: '2026-11-02T09:00',
+              summary: 'Kolegij',
+              location: '',
+              conference: '',
+              all_day: false,
+              start: '2026-11-02T09:00',
+              end: '2026-11-02T10:00',
+              status: 'confirmed',
+              busy: true,
+              private: false,
+              recurring: true,
+              moved: false,
+              response: 'accepted',
+              attendees: 2,
+            },
+          ],
+      bookings: [],
+      holidays: [],
+      days_off: [],
+      birthdays: [],
+    }),
+    'GET /api/calendar/events/:id': () => ({
+      id: 21,
+      calendar: 3,
+      master: null,
+      recurrence_id: null,
+      summary: 'Kolegij',
+      location: '',
+      conference: '',
+      description: '',
+      all_day: false,
+      start: '2026-11-02T09:00',
+      end: '2026-11-02T10:00',
+      zone: 'Europe/Zagreb',
+      rrule: 'FREQ=WEEKLY;BYDAY=MO;COUNT=4',
+      day_off: null,
+      exdates: [],
+      status: 'confirmed',
+      busy: true,
+      private: false,
+      organizer: { email: 'ana@example.org', name: 'Ana' },
+      attendees: [],
+      response: 'accepted',
+      reminders: [],
+      read_only: true,
+      removable: true,
+      resources: [],
+    }),
+    'DELETE /api/calendar/events/:id': (request) => {
+      deleted.push(new URL(request.url).search);
+    },
+  });
+  wide(390);
+  const { user, settled } = open('/calendar/agenda/2026-11-02');
+  await settled();
+  await user.click(await screen.findByText('Kolegij'));
+  const opened = await screen.findByRole('dialog', { name: 'Događaj' });
+  expect(within(opened).queryByRole('button', { name: 'Spremi' })).toBeNull();
+  await user.click(await within(opened).findByRole('button', { name: 'Obriši' }));
+  const asked = await screen.findByRole('dialog', { name: 'Obriši ponavljajući događaj' });
+  expect(within(asked).getAllByRole('radio')).toHaveLength(1);
+  expect(within(asked).getByLabelText('Sve u nizu')).toHaveProperty('checked', true);
+  await user.click(within(asked).getByRole('button', { name: 'Obriši' }));
+  await waitFor(() => expect(deleted).toHaveLength(1));
+  expect(deleted[0]).toContain('scope=all');
+});

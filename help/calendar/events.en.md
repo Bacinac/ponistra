@@ -39,7 +39,7 @@ The event is saved in the chosen calendar and shows at once on all your devices,
 
 A Ponistra meeting opens beside your work in a window of its own, another service's meeting in a new tab. Only the event's organiser can add or remove a meeting, and only while its link is not written into the place or the description.
 
-An event of an organisation calendar is only read: the window's heading is {t:calendar.event}, the fields are disabled, and you can still open a new task from it.
+An event of an organisation calendar cannot be changed: the window's heading is {t:calendar.event}, the fields are disabled, and you can still open a new task from it. You can delete it with {t:calendar.delete}: Ponistra deletes it on the organisation's server, so it leaves your calendar on every device. An invitation still awaiting your answer has no such button.
 
 ## Limits
 

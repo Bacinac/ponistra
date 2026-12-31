@@ -250,6 +250,7 @@ def _described(event: Event, zone: str) -> dict:
         "response": event.response,
         "reminders": event.reminders,
         "read_only": event.calendar.read_only,
+        "removable": not event.calendar.read_only or invitations.served(event),
         "resources": sorted(each.resource_id for each in event.bookings.all()),
         "changed_at": event.changed_at,
     }
@@ -739,6 +740,11 @@ def _booked(event: Event, resources: list[Resource] | None, before: Event) -> No
 async def event(request, pk):
     if request.method == "GET":
         return await database(_shown)(request, pk)
+    if request.method == "DELETE":
+        found = await database(_loaded)(request.user, pk)
+        if await database(invitations.served)(found):
+            await invitations.removed(found)
+            return HttpResponse(status=204)
     payload, notices, language = await database(_changed)(request, pk)
     await invitations.told(language, notices)
     if payload is None:
@@ -751,6 +757,7 @@ def _shown(request, pk) -> JsonResponse:
     described = _described(_loaded(request.user, pk), zone)
     if _role(request) == sharing.READ:
         described["read_only"] = True
+        described["removable"] = False
     return JsonResponse(described)
 
 

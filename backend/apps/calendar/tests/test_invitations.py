@@ -9,10 +9,12 @@ import pytest
 from django.utils import timezone
 
 from apps.blobs import store
-from apps.calendar import events, ical
+from apps.calendar import activesync, events, ical
 from apps.calendar.models import Calendar, Event, Invitation
 from apps.calendar.tests.test_sources import zone_blob
 from apps.mail import sending, taking
+from apps.mail.activesync.wbxml import element as e
+from apps.mail.imap import Failed
 from apps.mail.models import Account, Correspondent, Message, Source
 from apps.mail.tests.eas import appointment, everything
 from apps.meetings.models import Guest, Meeting
@@ -252,6 +254,117 @@ def test_a_meeting_of_the_organisations_calendar_is_answered_through_its_server(
     assert answer.status_code == 200 and answer.json()["response"] == "tentative"
     assert box.responses == [{"UserResponse": "2", "CollectionId": "4", "RequestId": server_id}]
     assert Event.objects.get().response == "tentative"
+
+
+def meeting(box, uid, **more):
+    return box.put(
+        "4",
+        appointment(
+            UID=uid,
+            Subject="Kolegij",
+            TimeZone=zone_blob(),
+            StartTime="20261102T080000Z",
+            EndTime="20261102T090000Z",
+            AllDayEvent="0",
+            BusyStatus="2",
+            MeetingStatus="3",
+            ResponseType="3",
+            OrganizerEmail=ORGANIZER,
+            OrganizerName="Ana",
+            **more,
+        ),
+    )
+
+
+@pytest.mark.django_db(transaction=True)
+def test_a_meeting_of_the_organisations_calendar_is_deleted_on_its_server_for_the_user_alone(
+    signed_in, account, box, delivered
+):
+    server_id = meeting(box, "trav-10")
+    kept = meeting(box, "trav-11")
+    everything(account)
+    event = Event.objects.get(uid="trav-10")
+    shown = signed_in.get(f"/api/calendar/events/{event.pk}?zone=Europe/Zagreb").json()
+    assert (shown["read_only"], shown["removable"]) == (True, True)
+    gone = signed_in.delete(f"/api/calendar/events/{event.pk}?zone=Europe/Zagreb")
+    assert gone.status_code == 204
+    assert box.removed == [("4", server_id)] and list(box.items["4"]) == [kept]
+    assert box.responses == [] and delivered == []
+    assert [each.uid for each in Event.objects.all()] == ["trav-11"]
+    everything(account)
+    assert [each.uid for each in Event.objects.all()] == ["trav-11"]
+    changed = signed_in.patch(
+        f"/api/calendar/events/{Event.objects.get().pk}?zone=Europe/Zagreb",
+        json.dumps({"summary": "Drugo"}),
+        content_type="application/json",
+    )
+    assert (changed.status_code, changed.json()["error"]) == (403, "read_only")
+
+
+@pytest.mark.django_db(transaction=True)
+def test_a_series_of_the_organisations_calendar_is_deleted_whole_from_any_occurrence(
+    signed_in, account, box
+):
+    server_id = meeting(
+        box,
+        "trav-12",
+        Recurrence=[
+            e("Calendar:Type", "1"),
+            e("Calendar:Interval", "1"),
+            e("Calendar:DayOfWeek", "2"),
+            e("Calendar:Occurrences", "4"),
+        ],
+        Exceptions=[
+            e(
+                "Calendar:Exception",
+                e("Calendar:ExceptionStartTime", "20261116T080000Z"),
+                e("Calendar:StartTime", "20261116T130000Z"),
+                e("Calendar:EndTime", "20261116T140000Z"),
+            ),
+        ],
+    )
+    everything(account)
+    moved = Event.objects.get(master__isnull=False)
+    gone = signed_in.delete(
+        f"/api/calendar/events/{moved.pk}?zone=Europe/Zagreb&scope=this"
+        "&recurrence_id=2026-11-16T09:00"
+    )
+    assert gone.status_code == 204
+    assert box.removed == [("4", server_id)] and Event.objects.count() == 0
+
+
+@pytest.mark.django_db(transaction=True)
+def test_a_meeting_the_server_dropped_or_whose_key_it_forgot_is_still_deleted(
+    signed_in, account, box
+):
+    meeting(box, "trav-13")
+    forgotten = meeting(box, "trav-14")
+    everything(account)
+    dropped = Event.objects.get(uid="trav-13")
+    del box.items["4"][activesync.server_id_of(dropped.href)]
+    box.told["4"][1].pop(activesync.server_id_of(dropped.href))
+    assert signed_in.delete(f"/api/calendar/events/{dropped.pk}").status_code == 204
+    assert box.removed == []
+    box.told.pop("4")
+    other = Event.objects.get(uid="trav-14")
+    assert signed_in.delete(f"/api/calendar/events/{other.pk}").status_code == 204
+    assert box.removed == [("4", forgotten)] and Event.objects.count() == 0
+
+
+def test_a_server_that_refuses_the_delete_leaves_the_meeting_where_it_is(
+    signed_in, account, box, monkeypatch
+):
+    meeting(box, "trav-15")
+    everything(account)
+    event = Event.objects.get()
+
+    def refused(*_):
+        raise Failed("activesync_refused")
+
+    monkeypatch.setattr(activesync, "removed", refused)
+    gone = signed_in.delete(f"/api/calendar/events/{event.pk}")
+    assert (gone.status_code, gone.json()["error"]) == (502, "activesync_refused")
+    assert Event.objects.filter(pk=event.pk).exists()
 
 
 def test_what_a_message_carries_of_a_meeting_is_read_as_mail_gives_it():

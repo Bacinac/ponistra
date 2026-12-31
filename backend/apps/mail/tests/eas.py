@@ -61,6 +61,8 @@ class Mailbox:
     received: int = 0
     # The MIME of each message sent.
     sent: list[bytes] = field(default_factory=list)
+    # Each item a client deleted, by its folder and its id.
+    removed: list[tuple[str, str]] = field(default_factory=list)
     # Each answer to a meeting, by the elements of its request.
     responses: list[dict[str, str]] = field(default_factory=list)
     # The organisation's directory: each person's display name, address and further details.
@@ -234,7 +236,15 @@ class Handler(BaseHTTPRequestHandler):
         options = collection.find("Options")
         whole = options is not None and options.text("MIMESupport") == "2"
         commands = []
+        missing = []
         more = False
+        for asked in collection.findall("Commands/Delete"):
+            server_id = asked.text("ServerId")
+            if items.pop(server_id, None) is None:
+                missing.append(server_id)
+                continue
+            told.pop(server_id, None)
+            box.removed.append((folder, server_id))
         if key and collection.text("GetChanges", "1") == "1":
             window = int(collection.text("WindowSize") or 100)
             for server_id in [each for each in told if each not in items]:
@@ -264,6 +274,16 @@ class Handler(BaseHTTPRequestHandler):
             extra.append(e("AirSync:Commands", *commands))
         if more:
             extra.append(e("AirSync:MoreAvailable"))
+        if missing:
+            extra.append(
+                e(
+                    "AirSync:Responses",
+                    *[
+                        e("AirSync:Delete", e("AirSync:ServerId", each), e("AirSync:Status", "8"))
+                        for each in missing
+                    ],
+                )
+            )
         return self._collection(folder, "1", str(key + 1), *extra)
 
     def _collection(self, folder, status, key, *more):

@@ -21,7 +21,7 @@ Događaj koji se ponavlja svaki dan, tjedan, mjesec ili godinu unosite jednom, a
 
 Ponavljanje po danu u mjesecu nudi se prema danu početka: za peti takav dan u mjesecu nudi se posljednji, a za posljednji koji je ujedno četvrti nude se oba. Neradni dani su vikend i praznici zemlje instalacije te dani koje administrator zatvori. Pojavljivanje koje bi se preselilo na dan na kojem niz već ima pojavljivanje izostaje.
 
-{t:calendar.scope.this} mijenja samo to pojavljivanje, a ostatak niza ostaje kakav je bio. {t:calendar.scope.following} dijeli niz na dva: dosadašnji završava prije tog pojavljivanja, a novi počinje njime s vašim promjenama. {t:calendar.scope.all} mijenja cijeli niz; pomaknete li vrijeme, pomiče se svako pojavljivanje.
+{t:calendar.scope.this} mijenja samo to pojavljivanje, a ostatak niza ostaje kakav je bio. {t:calendar.scope.following} dijeli niz na dva: dosadašnji završava prije tog pojavljivanja, a novi počinje njime s vašim promjenama. {t:calendar.scope.all} mijenja cijeli niz; pomaknete li vrijeme, pomiče se svako pojavljivanje. Ponavljajući događaj kalendara organizacije briše se samo cijeli, pa prozor {t:calendar.deleteRecurring} za njega nudi jedino {t:calendar.scope.all}.
 
 Kalendari na mobitelu i u drugim programima ne znaju za neradne dane Ponistre, pa im se šalje gdje pojedino pojavljivanje doista pada za sljedećih deset godina.
 

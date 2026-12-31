@@ -3,7 +3,6 @@ then each folder's new ones as soon as Ping says it changed. A message comes who
 what the server says changed about it later is not taken."""
 
 import threading
-from contextlib import contextmanager
 from datetime import UTC, datetime
 
 from django.db import connection, transaction
@@ -17,7 +16,7 @@ from .. import taking
 from ..imap import Failed
 from ..models import Account, Message, Source
 from . import directory, pictures
-from .client import Interrupted, Session, Wiped
+from .client import Interrupted, Session, Wiped, syncing
 from .wbxml import Element
 from .wbxml import element as e
 
@@ -39,18 +38,6 @@ OPTIONS = e(
     e("AirSyncBase:BodyPreference", e("AirSyncBase:Type", "4")),
     e("AirSync:MIMESupport", "2"),
 )
-
-_locks: dict[int, threading.Lock] = {}
-_guard = threading.Lock()
-
-
-@contextmanager
-def syncing(account_id: int):
-    """One Sync at a time for the account: each takes the folder's key the last one left."""
-    with _guard:
-        lock = _locks.setdefault(account_id, threading.Lock())
-    with lock:
-        yield
 
 
 def session(account: Account, password: str) -> Session:

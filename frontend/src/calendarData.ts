@@ -121,6 +121,7 @@ export interface Detail {
   response: string;
   reminders: number[];
   read_only: boolean;
+  removable: boolean;
   resources: number[];
 }
 
