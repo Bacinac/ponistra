@@ -98,6 +98,7 @@ def _points(watch: Watch) -> list[dict]:
         {
             "at": sample.at,
             "cpu": sample.cpu,
+            **({"gpus": sample.gpus} if sample.gpus else {}),
             "memory": None if sample.memory is None or not total else sample.memory * total / 100,
             **{each: getattr(sample, each) for each in ("read", "write", "receive", "send")},
         }

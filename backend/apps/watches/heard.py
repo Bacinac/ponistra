@@ -72,7 +72,16 @@ def taken(watch: Watch, sent: str, now) -> None:
     watch.ignored = ignoring.kept(watch)
     state.up(watch, now)
     watch.samples.filter(at__lt=now - COURSE).delete()
-    Sample.objects.create(watch=watch, at=now, **{each: watch.report.get(each) for each in SAMPLED})
+    gpus = {}
+    for card in watch.report.get("gpus") or []:
+        values = dict(card.get("total", {}))
+        if "vram" not in values and "vram" in card.get("observed", {}):
+            values["private_vram"] = card["observed"]["vram"]
+        if values:
+            gpus[card["pci"]] = values
+    Sample.objects.create(
+        watch=watch, at=now, gpus=gpus or None, **{each: watch.report.get(each) for each in SAMPLED}
+    )
 
 
 @csrf_exempt

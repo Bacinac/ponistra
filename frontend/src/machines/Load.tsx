@@ -1,12 +1,13 @@
 import { Link } from 'react-router';
 import { useI18n } from '../i18n';
 import type { MessageKey } from '../i18n/hr';
+import { gpuCharts } from './gpuCharts';
 import { Plot, Swatch } from './Chart';
 import { LEAST, type Point } from './points';
 import { useFormats } from './words';
 import { Wide } from '../controls';
 
-/** The load of a server, a guest, a Docker host or a container: the same four charts for each,
+/** The load of a server, a guest, a Docker host or a container: the same charts for each,
  * the way to more where there is more. */
 export function Load({
   points,
@@ -19,7 +20,8 @@ export function Load({
   to?: string;
 }) {
   const format = useFormats();
-  const all = (of: keyof Omit<Point, 'at' | 'memory_used'>) => points.map((point) => point[of]);
+  const all = (of: keyof Omit<Point, 'at' | 'memory_used' | 'gpus'>) =>
+    points.map((point) => point[of]);
   const uncached = points.at(-1)?.memory_used !== undefined;
   return (
     <div className="@container">
@@ -70,6 +72,19 @@ export function Load({
           format={format.rate}
           least={LEAST.rate}
         />
+        {gpuCharts(points).map(({ pci, title, series, memory, whole }) => (
+          <LoadTile
+            key={pci + title}
+            title={title}
+            pci={pci}
+            series={series}
+            points={points}
+            to={to}
+            format={memory ? format.space : format.percent}
+            whole={whole}
+            least={memory ? LEAST.space : undefined}
+          />
+        ))}
       </Wide>
     </div>
   );
@@ -77,6 +92,7 @@ export function Load({
 
 function LoadTile({
   title,
+  pci,
   points,
   to,
   series,
@@ -85,6 +101,7 @@ function LoadTile({
   least,
 }: {
   title: MessageKey;
+  pci?: string;
   points: Point[];
   to?: string;
   series: { label: MessageKey; values: (number | null)[] }[];
@@ -93,6 +110,7 @@ function LoadTile({
   least?: number;
 }) {
   const { t } = useI18n();
+  const heading = pci ? t(title) + ' · ' + pci : t(title);
   const named = series.map((each) => ({ ...each, label: t(each.label) }));
   const last = named.map(({ label, values }) => {
     const value = values.at(-1);
@@ -104,7 +122,7 @@ function LoadTile({
   const inside = (
     <>
       <span className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-sm @6xl:flex-col @6xl:items-start">
-        <span className="ponistra-section">{t(title)}</span>
+        <span className="ponistra-section">{heading}</span>
         <span className="flex flex-wrap gap-x-3">
           {last.map(({ label, value }, index) => (
             <span key={label} className="flex items-center gap-1.5 tabular-nums">
@@ -123,7 +141,7 @@ function LoadTile({
         </span>
       </span>
       <Plot
-        title={t(title)}
+        title={heading}
         times={points.map((point) => new Date(point.at))}
         series={named}
         format={format}
@@ -138,7 +156,7 @@ function LoadTile({
     <Link
       to={to}
       aria-label={[
-        t(title),
+        heading,
         ...last.map(({ label, value }) => (single ? value : `${label} ${value}`)),
       ].join(' · ')}
       className={`${shape} hover:border-accent`}

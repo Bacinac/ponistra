@@ -4,6 +4,7 @@ import { useSession } from '../auth';
 import { isMessageKey, useI18n } from '../i18n';
 import type { MessageKey } from '../i18n/hr';
 import type { Severity } from '../computers/data';
+import type { Point } from '../machines/points';
 import type { GPUCard } from '../machines/contract';
 import type { Said } from '../machines/Line';
 import { errorMessage } from '../tree';
@@ -128,15 +129,6 @@ export type Server = Base & {
 
 /** A server's load at one time as a machine's charts draw it, `memory` in bytes; null where its
  * report did not measure it. */
-interface ServerPoint {
-  at: string;
-  cpu: number | null;
-  memory: number | null;
-  read: number | null;
-  write: number | null;
-  receive: number | null;
-  send: number | null;
-}
 
 export type CommandOf = 'container' | 'unit';
 export type CommandAction = 'start' | 'stop' | 'restart' | 'logs';
@@ -170,7 +162,7 @@ export type Opened<W extends Watch = Watch> = W & {
   address: string | null;
   outages: Outage[];
   commands?: ServerCommand[];
-  points?: ServerPoint[];
+  points?: Point[];
 };
 
 const KEY = ['watches'];

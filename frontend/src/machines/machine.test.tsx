@@ -2847,6 +2847,26 @@ const guestLoad = (points: object[]) => {
   };
 };
 
+test('guest GPU tiles open the same series in pressure history', async () => {
+  const width = vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(400);
+  const user = userEvent.setup();
+  const points = [0, 1].map((i) => ({
+    ...sample(`2026-11-25T09:0${i}:00Z`),
+    gpus: { '0000:03:00.0': { compute: i, video: 9, render: 0, vram: 1.34e9 } },
+  }));
+  stub({ ...guestPage({}), 'GET /api/v1/pressure/history': { body: { step: 60, points } } });
+  open('/guests/web');
+  const gpu = { name: 'GPU · 0000:03:00.0' };
+  const chart = await screen.findByRole('img', gpu);
+  expect(lines(chart)).toEqual([2, 2, 2]);
+  expect(screen.getByRole('link', { name: /GPU memory .*1.34 GB/ })).toBeTruthy();
+  await user.click(chart);
+  await waitFor(() => expect(screen.getAllByRole('img', gpu)).toHaveLength(2));
+  const detail = screen.getAllByRole('img', gpu).find((item) => item.closest('figure'))!;
+  expect(lines(detail)).toEqual([2, 2, 2]);
+  width.mockRestore();
+});
+
 const lines = (chart: HTMLElement) =>
   [...chart.querySelectorAll('polyline')].map(
     (line) => line.getAttribute('points')!.split(' ').length,

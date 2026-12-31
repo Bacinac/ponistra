@@ -453,6 +453,7 @@ export interface PressurePoint {
   values: Values;
   /** Heat is the machine's alone: the temperature of each device in degrees Celsius. */
   heat?: Record<string, number>;
+  gpus?: Record<string, Record<string, number>>;
 }
 
 export interface History {

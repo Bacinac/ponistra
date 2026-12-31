@@ -107,6 +107,8 @@ async def test_a_server_with_the_agent_reports_through_its_link_into_a_watch_of_
         assert (shown["listening"], shown["outdated"], shown["older"]) == (True, False, False)
         assert shown["report"]["host"] == "web" and shown["report"]["cpu"] == 50.0
         assert [each["cpu"] for each in shown["points"]] == [None, 50.0]
+        assert "gpus" not in shown["points"][0]
+        assert shown["points"][1]["gpus"] == {card["pci"]: card["total"] for card in CARDS}
         assert shown["report"]["gpus"] == CARDS and shown["report"]["unread"] == []
         # It is shown by its watch alone, and its silence is the watch's to tell.
         assert (await browser.get("/api/computers")).json()["computers"] == []

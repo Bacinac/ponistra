@@ -429,6 +429,7 @@ class PressurePoint(TypedDict):
     at: str
     values: Values
     heat: NotRequired[dict[str, float]]
+    gpus: NotRequired[dict[str, dict[str, float]]]
 
 
 class History(TypedDict):

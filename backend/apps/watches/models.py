@@ -118,6 +118,7 @@ class Sample(models.Model):
     send = models.FloatField(null=True)
     read = models.FloatField(null=True)
     write = models.FloatField(null=True)
+    gpus = models.JSONField(null=True)
 
     class Meta:
         ordering = ["at"]

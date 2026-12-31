@@ -6,6 +6,7 @@ export const LEAST = { space: 1e8, rate: 1e5 };
 /** What something that runs takes at one time, `cpu` in percent of the whole it runs on. */
 export interface Point {
   at: string;
+  gpus?: History['points'][number]['gpus'];
   cpu: number | null;
   memory: number | null;
   /** The part of `memory` that is no file cache, where the source measures it apart: the one
@@ -19,7 +20,8 @@ export interface Point {
 
 /** A machine counts its processor in cores. */
 export const machinePoints = (points: History['points'], cpus: number): Point[] =>
-  points.map(({ at, values }) => ({
+  points.map(({ at, values, gpus }) => ({
+    gpus,
     ...values,
     at,
     cpu: (values.cpu / cpus) * 100,
