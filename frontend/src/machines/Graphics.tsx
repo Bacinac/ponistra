@@ -5,7 +5,7 @@ import { Headed, Unfold } from '../headed';
 import { useI18n } from '../i18n';
 import { Swatch } from './Chart';
 import type { GPUCard } from './contract';
-import { engines, gpuCharts, gpuNames } from './gpuCharts';
+import { engines, gpuAxes, gpuCharts, gpuNames } from './gpuCharts';
 import { LoadTile } from './Load';
 import { LEAST, type Point } from './points';
 import { useFormats } from './words';
@@ -25,29 +25,23 @@ export function Graphics({
   const charts = gpuCharts(points);
   return Array.from(gpuNames(points, cards), ([pci, model]) => {
     const card = cards.find((item) => item.pci === pci);
-    const history = charts.filter((chart) => chart.pci === pci);
-    if (!history.length && guest && !card?.consumers.some((row) => row.guest === guest))
-      return null;
+    const history = charts.find((chart) => chart.pci === pci);
+    if (!history && guest && !card?.consumers.some((row) => row.guest === guest)) return null;
     return (
-      <div key={pci} className="@container flex min-w-0 flex-col gap-3">
-        {history.length > 0 && (
-          <Wide className="flex snap-x gap-3 @2xl:grid @2xl:grid-cols-2">
-            {history.map(({ title, series, memory, whole }) => (
-              <LoadTile
-                key={title}
-                title={title}
-                model={model}
-                points={points}
-                to={to}
-                series={series}
-                format={memory ? format.space : format.percent}
-                whole={whole}
-                least={memory ? LEAST.space : undefined}
-              />
-            ))}
-          </Wide>
-        )}
-        {card && <GraphicsCard card={card} model={model} guest={guest} />}
+      <div key={pci} className="@container min-w-0">
+        <div className="grid grid-cols-1 gap-3 @2xl:grid-cols-2">
+          {history && (
+            <LoadTile
+              title={history.title}
+              model={model}
+              points={points}
+              to={to}
+              series={history.series}
+              {...gpuAxes(history, format)}
+            />
+          )}
+          {card && <GraphicsCard card={card} model={model} guest={guest} />}
+        </div>
       </div>
     );
   });
@@ -156,9 +150,9 @@ export function GraphicsCard({
       : t(`machine.gpu.${key}`) + ' %',
   );
   const heading =
-    t('machine.gpu.consumer') +
-    ' · ' +
     model +
+    ' · ' +
+    t('machine.gpu.consumer') +
     (card.total?.capacity ? ' · ' + format.space(card.total.capacity) : '');
   return (
     <div className="ponistra-card min-w-0 p-4">
@@ -176,12 +170,12 @@ export function GraphicsCard({
         </div>
         <div className="flex items-start gap-2 text-xs tabular-nums">
           {percent && <Axis top={maxPercent} format={format.wholePercent} />}
-          <Wide className="flex min-w-0 flex-1 pt-5">
+          <Wide className="flex min-w-0 flex-1 pt-12">
             {groups.map(({ id, label, values, summary }, group) => (
               <div
                 key={id}
                 className="flex flex-1 flex-col items-center gap-2"
-                style={{ minWidth: Math.max(108, columns.length * 41 + 12) }}
+                style={{ minWidth: Math.max(84, columns.length * 16 + 8) }}
               >
                 <div
                   className={`relative flex h-36 w-full items-end justify-center border-y border-line px-1 ${summary && !groups[group - 1]?.summary ? 'border-l' : ''}`}
@@ -199,7 +193,7 @@ export function GraphicsCard({
                     return (
                       <div
                         key={key}
-                        className="relative flex h-full max-w-14 flex-1 items-end justify-center"
+                        className="@container/bar relative flex h-full max-w-14 flex-1 items-end justify-center"
                         title={description}
                       >
                         <div
@@ -210,7 +204,7 @@ export function GraphicsCard({
                               ((value ?? 0) / (key === 'vram' ? maxBytes : maxPercent)) * 100 + '%',
                           }}
                         >
-                          <span className="absolute bottom-full left-1/2 -translate-x-1/2 whitespace-nowrap pb-0.5">
+                          <span className="absolute bottom-full left-1/2 mb-0.5 -translate-x-1/2 rotate-180 whitespace-nowrap [writing-mode:vertical-rl] @[44px]/bar:rotate-0 @[44px]/bar:[writing-mode:horizontal-tb]">
                             <span className="sr-only">{labels[index]} </span>
                             {text}
                           </span>
@@ -220,7 +214,7 @@ export function GraphicsCard({
                   })}
                 </div>
                 <div
-                  className={`max-w-full px-1 text-center text-sm break-all ${summary ? 'font-medium' : ''}`}
+                  className={`max-w-full px-1 text-center wrap-anywhere ${summary ? 'font-medium' : ''}`}
                 >
                   {label}
                 </div>
@@ -236,7 +230,7 @@ export function GraphicsCard({
 
 function Axis({ top, format }: { top: number; format: (value: number) => string }) {
   return (
-    <div className="mt-5 flex h-36 flex-col justify-between whitespace-nowrap text-muted">
+    <div className="mt-12 flex h-36 flex-col justify-between whitespace-nowrap text-muted">
       {[1, 0.5, 0].map((share) => (
         <span className="flex h-0 items-center" key={share}>
           {format(top * share)}

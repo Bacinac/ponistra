@@ -14,17 +14,25 @@ test('charts separate slots, preserve zero and leave gaps in partial history', (
     { gpus: { a: { video: 12 } } },
   ]);
   expect(charts.map((chart) => [chart.pci, chart.title])).toEqual([
-    ['a', 'machine.gpu.gpu'],
-    ['a', 'machine.gpu.private'],
-    ['b', 'machine.gpu.gpu'],
-    ['b', 'machine.gpu.memory'],
+    ['a', 'machine.gpu.loadMemory'],
+    ['b', 'machine.gpu.loadMemory'],
   ]);
   expect(charts[0].series.map((line) => line.values)).toEqual([
     [null, 0, null],
     [null, 10, 12],
     [null, 1, null],
+    [null, 2, null],
   ]);
-  expect(charts[3].whole).toBe(8);
+  expect(charts[0].series.at(-1)).toMatchObject({ label: 'machine.gpu.private', right: true });
+  expect(charts[1].series.at(-1)).toMatchObject({ label: 'machine.gpu.memory', right: true });
+  expect(charts[1].capacity).toBe(8);
+});
+
+test('a single metric keeps its own axis without inventing a second reading', () => {
+  const [load, memory] = gpuCharts([{ gpus: { a: { gpu: 0 }, b: { private_vram: 0 } } }]);
+  expect(load.title).toBe('machine.page.pressure');
+  expect(memory.title).toBe('machine.gpu.private');
+  expect(memory.series[0].right).toBe(false);
 });
 
 test('card names are stable across discovery order and repeated models', () => {

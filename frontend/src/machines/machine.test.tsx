@@ -2862,14 +2862,18 @@ test('guest GPU tiles open the same series in pressure history', async () => {
     'GET /api/v1/pressure/history': { body: { step: 60, points } },
   });
   open('/guests/web');
-  const gpu = { name: 'GPU · Intel Arc A380' };
+  const gpu = { name: 'Intel Arc A380 · Load and memory' };
   const chart = await screen.findByRole('img', gpu);
-  expect(lines(chart)).toEqual([2, 2, 2]);
-  expect(screen.getByRole('link', { name: /GPU memory · Intel Arc A380 .*1.34 GB/ })).toBeTruthy();
+  expect(lines(chart)).toEqual([2, 2, 2, 2]);
+  expect(chart.textContent).toContain('100.0 %');
+  expect(chart.textContent).toContain('1.34 GB');
+  expect(
+    screen.getByRole('link', { name: /Intel Arc A380 · Load and memory .*GPU memory 1.34 GB/ }),
+  ).toBeTruthy();
   await user.click(chart);
   await waitFor(() => expect(screen.getAllByRole('img', gpu)).toHaveLength(2));
   const detail = screen.getAllByRole('img', gpu).find((item) => item.closest('figure'))!;
-  expect(lines(detail)).toEqual([2, 2, 2]);
+  expect(lines(detail)).toEqual([2, 2, 2, 2]);
   width.mockRestore();
 });
 

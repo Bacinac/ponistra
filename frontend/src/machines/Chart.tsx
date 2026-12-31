@@ -4,8 +4,22 @@ import { useI18n } from '../i18n';
 
 interface Series {
   label: string;
+  right?: boolean;
   /** One value per time, `null` where nobody measured it: the line breaks there. */
   values: (number | null)[];
+}
+
+export interface PlotAxis {
+  format: (value: number) => string;
+  whole?: number;
+  least?: number;
+}
+
+function axisTop(series: Series[], axis: PlotAxis, right: boolean) {
+  const values = series.filter((each) => !!each.right === right);
+  return (
+    Math.max(axis.whole ?? axis.least ?? 0, ...values.flatMap((each) => measured(each.values))) || 1
+  );
 }
 
 const measured = (values: (number | null)[]) =>
@@ -37,9 +51,7 @@ export function Swatch({ index }: { index: number }) {
   );
 }
 
-/** The lines of a measure over time: one per series in the chart palette's order, one axis from
- * zero to `whole`, or to the highest value but no lower than `least` where the measure has no
- * whole, and a crosshair with every series' value under the pointer. */
+/** Series share a time axis. Each vertical scale starts at zero and includes every reading. */
 export function Plot({
   title,
   times,
@@ -48,16 +60,14 @@ export function Plot({
   height = 160,
   whole,
   least = 0,
-}: {
+  right,
+}: PlotAxis & {
   title: string;
   times: Date[];
   series: Series[];
-  format: (value: number) => string;
   height?: number;
-  whole?: number;
-  least?: number;
+  right?: PlotAxis;
 }) {
-  const said = (value: number | null) => (value === null ? '—' : format(value));
   const { formatTime, formatShortDay } = useI18n();
   const box = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(0);
@@ -72,19 +82,29 @@ export function Plot({
   }, []);
 
   const count = times.length;
-  const top = Math.max(whole ?? least, ...series.flatMap((each) => measured(each.values))) || 1;
+  const top = axisTop(series, { format, whole, least }, false);
+  const rightTop = right ? axisTop(series, right, true) : top;
   const shares = [0, 0.5, 1];
   const labels = shares.map((share) => format(top * share));
   const left = Math.max(PAD.left, 8 + Math.max(...labels.map((each) => each.length)) * CHARACTER);
-  const plotWidth = Math.max(width - left - PAD.right, 1);
+  const rightLabels = right && shares.map((share) => right.format(rightTop * share));
+  const margin = rightLabels
+    ? 10 + Math.max(...rightLabels.map((s) => s.length)) * CHARACTER
+    : PAD.right;
+  const plotWidth = Math.max(width - left - margin, 1);
   const plotHeight = height - PAD.top - PAD.bottom;
   const x = (index: number) => left + (count > 1 ? (index / (count - 1)) * plotWidth : 0);
-  const y = (value: number) => PAD.top + plotHeight - (value / top) * plotHeight;
+  const y = (value: number, secondary = false) =>
+    PAD.top + plotHeight - (value / (secondary ? rightTop : top)) * plotHeight;
   const days = count > 1 && times[count - 1].getTime() - times[0].getTime() > 86_400_000;
   const when = (date: Date) =>
     days ? `${formatShortDay(date)} ${formatTime(date)}` : formatTime(date);
   const ticks =
-    count > 2 ? [0, Math.floor((count - 1) / 2), count - 1] : times.map((_, index) => index);
+    count > 2 && plotWidth >= (days ? 320 : 165)
+      ? [0, Math.floor((count - 1) / 2), count - 1]
+      : count > 1
+        ? [0, count - 1]
+        : [0];
 
   const pointed = (event: PointerEvent<SVGSVGElement>) => {
     const from = event.clientX - event.currentTarget.getBoundingClientRect().left - left;
@@ -124,6 +144,16 @@ export function Plot({
               >
                 {labels[at]}
               </text>
+              {rightLabels && (
+                <text
+                  x={left + plotWidth + 6}
+                  y={y(top * share)}
+                  dy="0.32em"
+                  className="fill-muted text-xs tabular-nums"
+                >
+                  {rightLabels[at]}
+                </text>
+              )}
             </g>
           ))}
           {ticks.map((index, at) => (
@@ -148,7 +178,10 @@ export function Plot({
                 style={{ stroke: onScreen(CHART_COLORS[index]) }}
                 // A lone point is drawn twice, so that its round cap shows it.
                 points={(values.length > 1 ? values : [values[0], values[0]])
-                  .map((value, at) => `${x(from + Math.min(at, values.length - 1))},${y(value)}`)
+                  .map(
+                    (value, at) =>
+                      `${x(from + Math.min(at, values.length - 1))},${y(value, each.right)}`,
+                  )
                   .join(' ')}
               />
             )),
@@ -170,7 +203,7 @@ export function Plot({
                     <circle
                       key={each.label}
                       cx={x(hover)}
-                      cy={y(value)}
+                      cy={y(value, each.right)}
                       r={4}
                       strokeWidth={2}
                       className="stroke-raised"
@@ -183,7 +216,7 @@ export function Plot({
           )}
         </svg>
       )}
-      {hover !== null && (
+      {hover !== null && times[hover] && (
         <div
           role="status"
           className="pointer-events-none absolute top-0 z-10 rounded border border-line bg-raised px-2 py-1 text-xs shadow-lg"
@@ -198,7 +231,11 @@ export function Plot({
                 style={{ background: onScreen(CHART_COLORS[index]) }}
               />
               {series.length > 1 && <span className="text-muted">{each.label}</span>}
-              <span>{said(each.values[hover])}</span>
+              <span>
+                {each.values[hover] == null
+                  ? '—'
+                  : (each.right && right ? right.format : format)(each.values[hover])}
+              </span>
             </div>
           ))}
         </div>
@@ -214,15 +251,15 @@ export function Chart({
   series,
   format,
   least,
-}: {
+  whole,
+  right,
+}: PlotAxis & {
   title: string;
   times: Date[];
   series: Series[];
-  format: (value: number) => string;
-  least?: number;
+  right?: PlotAxis;
 }) {
   const { t } = useI18n();
-  const said = (value: number | null | undefined) => (value == null ? '—' : format(value));
   return (
     <figure className="flex min-w-0 flex-col gap-1">
       <figcaption className="flex flex-wrap items-center gap-x-4 gap-y-1">
@@ -235,7 +272,15 @@ export function Chart({
             </span>
           ))}
       </figcaption>
-      <Plot title={title} times={times} series={series} format={format} least={least} />
+      <Plot
+        title={title}
+        times={times}
+        series={series}
+        format={format}
+        least={least}
+        whole={whole}
+        right={right}
+      />
       <details className="text-xs">
         <summary className="text-muted">{t('machine.chart.table')}</summary>
         <table className="mt-1 tabular-nums [&_td]:pr-4 [&_th]:pr-4 [&_th]:text-left [&_th]:font-medium [&_th]:text-muted">
@@ -250,6 +295,8 @@ export function Chart({
           </thead>
           <tbody>
             {series.map((each) => {
+              const said = (value: number | null | undefined) =>
+                value == null ? '—' : (each.right && right ? right.format : format)(value);
               const known = measured(each.values);
               const some = known.length > 0;
               return (

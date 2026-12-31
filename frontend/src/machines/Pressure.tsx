@@ -15,7 +15,7 @@ import {
   type Span,
 } from './api';
 import type { History, PressureNow, Resource, Resources, Values } from './contract';
-import { gpuCharts, gpuNames } from './gpuCharts';
+import { gpuAxes, gpuCharts, gpuNames } from './gpuCharts';
 import { Chart } from './Chart';
 import { Outdated } from './Resources';
 import { amount, Fact, Facts, Loaded, Meter, table } from './parts';
@@ -345,14 +345,13 @@ export function PressureHistory({ guest }: { guest?: string }) {
                     least={LEAST[chart.unit as keyof typeof LEAST]}
                   />
                 ))}
-                {gpuCharts(points).map(({ pci, title, series, memory }) => (
+                {gpuCharts(points).map((chart) => (
                   <Chart
-                    key={pci + title}
-                    title={t(title) + ' · ' + names.get(pci)}
+                    key={chart.pci}
+                    title={names.get(chart.pci) + ' · ' + t(chart.title)}
                     times={points.map((point) => new Date(point.at))}
-                    series={series.map((each) => ({ ...each, label: t(each.label) }))}
-                    format={memory ? format.space : format.percent}
-                    least={memory ? LEAST.space : undefined}
+                    series={chart.series.map((each) => ({ ...each, label: t(each.label) }))}
+                    {...gpuAxes(chart, format)}
                   />
                 ))}
               </div>

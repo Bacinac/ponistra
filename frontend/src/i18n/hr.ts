@@ -174,6 +174,7 @@ export const hr = {
   'machine.measure.memory': 'Zauzeta memorija',
   'machine.measure.memoryUsed': 'Memorija bez predmemorije',
   'machine.gpu.gpu': 'GPU',
+  'machine.gpu.loadMemory': 'Opterećenje i memorija',
   'machine.gpu.memory': 'Memorija GPU-a',
   'machine.gpu.private': 'Privatna memorija GPU-a ≥',
   'machine.gpu.sm': 'SM',

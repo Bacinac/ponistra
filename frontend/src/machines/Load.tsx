@@ -1,7 +1,8 @@
 import { Link } from 'react-router';
+import { Headed } from '../headed';
 import { useI18n } from '../i18n';
 import type { MessageKey } from '../i18n/hr';
-import { Plot, Swatch } from './Chart';
+import { Plot, Swatch, type PlotAxis } from './Chart';
 import { LEAST, type Point } from './points';
 import { useFormats } from './words';
 import { Wide } from '../controls';
@@ -85,56 +86,69 @@ export function LoadTile({
   format,
   whole,
   least,
-}: {
+  right,
+}: PlotAxis & {
   title: MessageKey;
   model?: string;
   points: Pick<Point, 'at'>[];
   to?: string;
-  series: { label: MessageKey; values: (number | null)[] }[];
-  format: (value: number) => string;
-  whole?: number;
-  least?: number;
+  series: { label: MessageKey; values: (number | null)[]; right?: boolean }[];
+  right?: PlotAxis;
 }) {
   const { t } = useI18n();
-  const heading = model ? t(title) + ' · ' + model : t(title);
+  const heading = model ? model + ' · ' + t(title) : t(title);
   const named = series.map((each) => ({ ...each, label: t(each.label) }));
-  const last = named.map(({ label, values }) => {
+  const last = named.map(({ label, values, right: secondary }) => {
     const value = values.at(-1);
-    return { label, value: value == null ? '—' : format(value) };
+    const print = secondary && right ? right.format : format;
+    return { label, value: value == null ? '—' : print(value) };
   });
   const single = last.length === 1;
   const shape =
-    'flex w-5/6 min-w-0 shrink-0 snap-start flex-col gap-2 ponistra-card p-4 @2xl:w-auto';
-  const inside = (
+    'flex min-w-0 flex-col gap-2 ponistra-card p-4 ' +
+    (model ? '' : 'w-5/6 shrink-0 snap-start @2xl:w-auto');
+  const legend = (
+    <span className="flex flex-wrap gap-x-3 text-sm">
+      {last.map(({ label, value }, index) => (
+        <span key={label} className="flex items-center gap-1.5 tabular-nums">
+          {!single && (
+            <>
+              <Swatch index={index} />
+              <span className="text-xs text-muted">{label}</span>
+            </>
+          )}
+          {value}
+          {single && whole !== undefined && whole !== 100 && (
+            <span className="text-xs text-muted">/ {format(whole)}</span>
+          )}
+        </span>
+      ))}
+    </span>
+  );
+  const plot = (
+    <Plot
+      title={heading}
+      times={points.map((point) => new Date(point.at))}
+      series={named}
+      format={format}
+      height={model ? 210 : 110}
+      right={right}
+      whole={whole}
+      least={least}
+    />
+  );
+  const inside = model ? (
+    <Headed heading={heading}>
+      {legend}
+      {plot}
+    </Headed>
+  ) : (
     <>
       <span className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-sm @6xl:flex-col @6xl:items-start">
         <span className="ponistra-section">{heading}</span>
-        <span className="flex flex-wrap gap-x-3">
-          {last.map(({ label, value }, index) => (
-            <span key={label} className="flex items-center gap-1.5 tabular-nums">
-              {!single && (
-                <>
-                  <Swatch index={index} />
-                  <span className="text-xs text-muted">{label}</span>
-                </>
-              )}
-              {value}
-              {single && whole !== undefined && whole !== 100 && (
-                <span className="text-xs text-muted">/ {format(whole)}</span>
-              )}
-            </span>
-          ))}
-        </span>
+        {legend}
       </span>
-      <Plot
-        title={heading}
-        times={points.map((point) => new Date(point.at))}
-        series={named}
-        format={format}
-        height={110}
-        whole={whole}
-        least={least}
-      />
+      {plot}
     </>
   );
   if (!to) return <div className={shape}>{inside}</div>;

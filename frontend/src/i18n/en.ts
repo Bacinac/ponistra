@@ -175,6 +175,7 @@ export const en: Record<MessageKey, string> = {
   'machine.measure.memory': 'Memory in use',
   'machine.measure.memoryUsed': 'Memory without cache',
   'machine.gpu.gpu': 'GPU',
+  'machine.gpu.loadMemory': 'Load and memory',
   'machine.gpu.memory': 'GPU memory',
   'machine.gpu.private': 'Private GPU memory ≥',
   'machine.gpu.sm': 'SM',

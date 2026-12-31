@@ -77,7 +77,7 @@ test('direct Docker consumers on a Linux server expand without guest links', () 
   expect(screen.getAllByText('—').length).toBeGreaterThan(0);
 });
 
-test('each model has its own engine, memory and grouped consumer charts, even when idle', () => {
+test('each model has one combined history and one consumer chart, even when idle', () => {
   vi.stubGlobal(
     'ResizeObserver',
     class {
@@ -111,12 +111,18 @@ test('each model has its own engine, memory and grouped consumer charts, even wh
     </I18nProvider>,
   );
   for (const sample of [integrated, arc]) {
-    expect(screen.getByText('GPU · ' + sample.model)).toBeTruthy();
-    expect(screen.getByText('Private GPU memory ≥ · ' + sample.model)).toBeTruthy();
+    expect(screen.getByText(sample.model + ' · Load and memory')).toBeTruthy();
     expect(
-      screen.getByRole('region', { name: 'Usage by consumer · ' + sample.model }),
+      screen.getByRole('region', { name: sample.model + ' · Usage by consumer' }),
     ).toBeTruthy();
   }
+  expect(screen.getAllByRole('link', { name: /Load and memory/ })).toHaveLength(2);
+  expect(
+    screen.getByRole('link', { name: /Intel UHD Graphics 630 .*Private GPU memory ≥ 0.00 GB/ }),
+  ).toBeTruthy();
+  expect(
+    screen.getByRole('link', { name: /Intel Arc A380 .*Private GPU memory ≥ 3.00 GB/ }),
+  ).toBeTruthy();
   expect(screen.queryByText(/0000:/)).toBeNull();
   expect(screen.queryByRole('table')).toBeNull();
   expect(screen.getAllByTitle('Private GPU memory ≥ GB · 0.00')).toHaveLength(1);
