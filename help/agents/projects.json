@@ -64,7 +64,7 @@
     "frontend/src/WorkspacePage.tsx#Measures": "258bb7917cdf",
     "frontend/src/WorkspacePage.tsx#RestartButton": "4a7d739999af",
     "backend/apps/workspace/views.py#_plans": "64447366bd5f",
-    "workspace/projects.mjs": "213acbf0088e",
+    "workspace/projects.mjs": "cb447d8f6a70",
     "frontend/src/WorkspacePage.tsx#RoundOffers": "2714e38fe4f0",
     "frontend/src/WorkspacePage.tsx#RoundHead": "728102b13e48",
     "frontend/src/WorkspacePage.tsx#Pult": "f4ccc0362f17",
@@ -110,6 +110,7 @@
     "backend/apps/workspace/views.py#files_put": "277d304c472f",
     "backend/apps/workspace/views.py#files_zip": "d0c0f1347267",
     "frontend/src/workspaceFiles.tsx#workspaceSource": "0679c7dac9ae",
-    "backend/apps/workspace/audits.py": "582989c4de14"
+    "backend/apps/workspace/audits.py": "582989c4de14",
+    "workspace/directives.mjs#resumesChat": "18c74fd17731"
   }
 }

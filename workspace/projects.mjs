@@ -78,6 +78,7 @@ import { promisify } from 'node:util';
 import { claude, culled, registered } from './chats.mjs';
 import { confirmsDecision } from './accounts.mjs';
 import { reasonOf } from './acp.mjs';
+import { resumesChat, stopsChat } from './directives.mjs';
 import { handoffState, MEMORY_PREFIX, remember, stateOf, validState } from './continuity.mjs';
 import {
   accountAdded,
@@ -1582,9 +1583,6 @@ const deferred = () =>
 // last directive separately and ignore older deliveries, including after a restart.
 const DIRECTIVES = join(AGENT, 'ponistra-directives.json');
 const directives = existsSync(DIRECTIVES) ? JSON.parse(readFileSync(DIRECTIVES, 'utf8')) : {};
-const stops = /^(?:st+a+n+i+|stop+|zaustavi)(?=$|[\s!.,;:–—-])/iu;
-// The owner's word to go on, alone or ahead of an order; never one asked as a question.
-const resumes = /^(?:nastavi|resume|continue)(?=$|[\s!.,;:–—-])(?![\s\S]*\?\s*$)/iu;
 const owner = (command) =>
   !command.auto && ['say', 'answer', 'stop', 'push', 'consolidate'].includes(command.kind);
 const latest = new Map();
@@ -1595,8 +1593,8 @@ const noted = (command) => {
   latest.set(session, Math.max(id, latest.get(session) ?? 0));
   if (command.state === 'sent') pendingOwner.set(id, session);
   if (id <= (directives[session]?.id ?? 0)) return;
-  const stopped = kind === 'stop' || (kind === 'say' && stops.test(text));
-  if (!stopped && !(kind === 'say' && resumes.test(text) && directives[session]?.stopped)) return;
+  const stopped = kind === 'stop' || (kind === 'say' && stopsChat(text));
+  if (!stopped && !(kind === 'say' && resumesChat(text) && directives[session]?.stopped)) return;
   directives[session] = { id, stopped };
   writeJson(DIRECTIVES, directives);
 };
@@ -1989,11 +1987,11 @@ const carry = async (command) => {
     } else {
       if (
         chat.writing !== null ||
-        (command.kind === 'say' && stops.test(command.text) && chat.answering)
+        (command.kind === 'say' && stopsChat(command.text) && chat.answering)
       )
         interrupt(chat.session);
       let context = '';
-      if (command.kind === 'say' && !stops.test(command.text) && !chat.answering && !chat.asked) {
+      if (command.kind === 'say' && !stopsChat(command.text) && !chat.answering && !chat.asked) {
         const refresh = contextFor(chat.folder, chat.engine, command.text);
         const ordered = Promise.all([chat.refresh, refresh]);
         chat.refresh = ordered.then(

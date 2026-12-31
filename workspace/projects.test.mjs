@@ -1830,3 +1830,64 @@ test('owner messages precede queued reports and consolidation, and only the owne
   );
   assert.equal((await coordinator()).stopped, false);
 });
+
+test('a stopped coordinator starts its round once the owner says to go on after a lead-in, and a later stop holds', async () => {
+  const post = (id, fields) => asked('POST', 'commands', { id, ...fields });
+  const session = (await post(9401, { kind: 'chat', folder: FOLDER, text: 'lead the round' })).body
+    .session;
+  const peer = (await post(9402, { kind: 'chat', folder: FOLDER, text: 'another chat' })).body
+    .session;
+  const caller = await until(() => saidTo(peer).length && markOf(peer));
+  const say = (id, text, more = {}) => post(id, { kind: 'say', session, text, ...more });
+  await say(9403, 'stani');
+  const round = 'held-round';
+  const file = join(ROUNDS, round + '.json');
+  const now = new Date().toISOString();
+  writeFileSync(
+    file,
+    JSON.stringify({
+      round,
+      folder: FOLDER,
+      coordinator: session,
+      title: 'Held',
+      created: now,
+      started: now,
+      chats: [{ prompt: 'Do the held task', sessionId: null }],
+    }),
+  );
+  const coordinator = async () =>
+    (await asked('GET', 'projects')).body.projects
+      .flatMap((project) => project.rounds)
+      .find(({ id }) => id === round).coordinator;
+  const workers = () => (readJson(file).assignments ?? []).filter(({ role }) => role === 'worker');
+  await until(() => readJson(file).named);
+  await say(9404, 'nemoj nastaviti');
+  await say(9405, 'da nastavi?');
+  await say(9406, 'napisao sam „ok, nastavi“ samo kao primjer');
+  await say(9407, 'ok, nastavi', { auto: true });
+  assert.equal(
+    (await asked('POST', 'agents/message', { caller, to: session, text: 'ok, nastavi' })).status,
+    200,
+  );
+  await new Promise((resolve) => setTimeout(resolve, 1500));
+  assert.equal((await coordinator()).stopped, true);
+  assert.equal(readJson(file).chats[0].sessionId, null);
+  assert.ok(workers().every(({ status }) => status === 'pending'));
+
+  const resumed = { kind: 'say', session, text: 'zanemari prethodnu poruku i nastavi' };
+  await post(9408, resumed);
+  const started = await until(() => readJson(file).chats[0].sessionId);
+  assert.equal((await coordinator()).stopped, false);
+  // The same delivery again starts nothing more.
+  await post(9408, resumed);
+  await new Promise((resolve) => setTimeout(resolve, 1500));
+  assert.equal(readJson(file).chats[0].sessionId, started);
+  assert.equal(workers().length, 1);
+  assert.equal(saidTo(started).filter((text) => text.includes('Do the held task')).length, 1);
+
+  await post(9409, { kind: 'stop', session });
+  assert.equal((await coordinator()).stopped, true);
+  // An order to go on older than the stop, delivered late, leaves the stop in force.
+  await post(9408, resumed);
+  assert.equal((await coordinator()).stopped, true);
+});
