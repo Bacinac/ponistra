@@ -1,3 +1,6 @@
+ARG PAIR_IMAGE=ghcr.io/bacinac/ponistra-pair:latest
+FROM ${PAIR_IMAGE} AS pair
+
 FROM python:3.14-slim@sha256:f57c4c23b985d95deea5bc5249e2f9c8a512b4cc9d5d3fd31900cbd2f5f0a604 AS base
 ENV PYTHONUNBUFFERED=1 \
     PYTHONDONTWRITEBYTECODE=1 \
@@ -9,10 +12,6 @@ COPY --from=ghcr.io/astral-sh/uv:0.13.12 /uv /usr/local/bin/uv
 # which needs the locale Postgres's image makes its databases with. OpenSSH speaks SFTP to the
 # network's locations (D54), nss_wrapper naming it the user it runs as, whom no passwd lists.
 COPY --from=restic/restic:0.20.0 /usr/bin/restic /usr/local/bin/restic
-# The pair's address (apps/backups/lan.py): the same ponistra-pair that holds a site's floating
-# addresses in Ponistra OS, a static binary with the licences of what it links.
-COPY --from=ghcr.io/bacinac/ponistra-pair:0.2.150 /ponistra-pair /usr/local/bin/ponistra-pair
-COPY --from=ghcr.io/bacinac/ponistra-pair:0.2.150 /licenses /usr/share/licenses/ponistra-pair
 RUN apt-get update \
     && apt-get install -y --no-install-recommends locales postgresql-common openssh-client libnss-wrapper \
     && localedef -i en_US -c -f UTF-8 -A /usr/share/locale/locale.alias en_US.UTF-8 \
@@ -38,6 +37,8 @@ COPY --from=colors . /colors
 COPY --from=schema . /schema
 COPY --from=help . /help
 COPY --from=i18n . /i18n
+COPY --from=pair /ponistra-pair /usr/local/bin/ponistra-pair
+COPY --from=pair /licenses /usr/share/licenses/ponistra-pair
 
 # Both keep an idle connection longer than Caddy, which drops its own after two minutes: closed here
 # first, it may be just taking a request, which Caddy answers with a 502.

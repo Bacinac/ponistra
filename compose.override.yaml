@@ -41,6 +41,7 @@ services:
   backend:
     build:
       context: ./backend
+      pull: true
       additional_contexts:
         fonts: ./fonts
         colors: ./colors
