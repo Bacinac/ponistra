@@ -53,11 +53,15 @@ test('a passkey added in the settings signs in where nobody is, without an email
   await signing.getByRole('button', { name: 'Prijavi se pristupnim ključem' }).click();
   await expect(signing.getByRole('button', { name: /^Račun / })).toBeVisible();
 
-  await signing.getByRole('button', { name: /^Račun / }).click();
-  await signing.getByRole('menuitem', { name: 'Odjavi se' }).click();
-  await expect(
-    signing.getByRole('button', { name: 'Prijavi se pristupnim ključem' }),
-  ).toBeVisible();
+  // The page still settles after the sign-in, and a menu it closes meanwhile takes the press
+  // with it: the sign-out is pressed until it takes.
+  await expect(async () => {
+    await signing.getByRole('button', { name: /^Račun / }).click({ timeout: 2_000 });
+    await signing.getByRole('menuitem', { name: 'Odjavi se' }).click({ timeout: 2_000 });
+    await expect(
+      signing.getByRole('button', { name: 'Prijavi se pristupnim ključem' }),
+    ).toBeVisible({ timeout: 3_000 });
+  }).toPass();
   await elsewhere.close();
 });
 
