@@ -402,8 +402,8 @@ export const useSnapshots = (name: string) =>
 export const useAgent = () => useMachineQuery<{ status: string; version: string }>('/v1/health');
 
 /** 503 until the agent has two samples: the page says it is still gathering. */
-export const usePressure = () =>
-  useMachineQuery<PressureNow>('/v1/pressure', { refetchInterval: MINUTE });
+export const usePressure = (enabled = true) =>
+  useMachineQuery<PressureNow>('/v1/pressure', { enabled, refetchInterval: MINUTE });
 
 export const useHistory = (span: Span, guest?: string) =>
   useMachineQuery<History>(

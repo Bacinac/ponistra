@@ -31,7 +31,7 @@ export function Overview() {
   const { t } = useI18n();
   const machine = useMachine();
   const history = useHistory('90m');
-  const cards = usePressure().data?.gpus;
+  const cards = usePressure(machine.isSuccess).data?.gpus;
   const { failedContainers } = useSlots();
   return (
     <div className="flex flex-col gap-6">

@@ -2854,12 +2854,18 @@ test('guest GPU tiles open the same series in pressure history', async () => {
     ...sample(`2026-11-25T09:0${i}:00Z`),
     gpus: { '0000:03:00.0': { compute: i, video: 9, render: 0, vram: 1.34e9 } },
   }));
-  stub({ ...guestPage({}), 'GET /api/v1/pressure/history': { body: { step: 60, points } } });
+  const now = measured({});
+  const card = { pci: '0000:03:00.0', model: 'Intel Arc A380', at: now.at, consumers: [] };
+  stub({
+    ...guestPage({}),
+    'GET /api/v1/pressure': { body: { ...now, gpus: [card] } },
+    'GET /api/v1/pressure/history': { body: { step: 60, points } },
+  });
   open('/guests/web');
-  const gpu = { name: 'GPU · 0000:03:00.0' };
+  const gpu = { name: 'GPU · Intel Arc A380' };
   const chart = await screen.findByRole('img', gpu);
   expect(lines(chart)).toEqual([2, 2, 2]);
-  expect(screen.getByRole('link', { name: /GPU memory .*1.34 GB/ })).toBeTruthy();
+  expect(screen.getByRole('link', { name: /GPU memory · Intel Arc A380 .*1.34 GB/ })).toBeTruthy();
   await user.click(chart);
   await waitFor(() => expect(screen.getAllByRole('img', gpu)).toHaveLength(2));
   const detail = screen.getAllByRole('img', gpu).find((item) => item.closest('figure'))!;
