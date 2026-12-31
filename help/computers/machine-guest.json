@@ -7,9 +7,9 @@
   ],
   "quiet": [],
   "describes": {
-    "frontend/src/machines/Graphics.tsx#GraphicsCard": "d1700ccbec8e",
+    "frontend/src/machines/Graphics.tsx#GraphicsCard": "f988c2aeecff",
     "frontend/src/machines/Guest.tsx#Guest": "ac6219d29239",
-    "frontend/src/machines/Guest.tsx#GuestParts": "b76584f2e740",
+    "frontend/src/machines/Guest.tsx#GuestParts": "2bf12be75cc8",
     "frontend/src/machines/Guest.tsx#BUSY": "18e0858f2622",
     "frontend/src/machines/GuestSettings.tsx#GuestSettings": "afa55f6ae0eb",
     "frontend/src/machines/GuestSettings.tsx#UpdatesState": "7947d5625ef4",

@@ -1,12 +1,16 @@
 // @vitest-environment jsdom
 import { render, screen, fireEvent, cleanup } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
-import { afterEach, expect, test } from 'vitest';
+import { afterEach, expect, test, vi } from 'vitest';
 import { I18nProvider } from '../i18n/provider';
 import type { GPUCard } from './contract';
-import { GraphicsCard } from './Graphics';
+import { Graphics, GraphicsCard } from './Graphics';
+import type { Point } from './points';
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
 
 const base = {
   guest: 'baba',
@@ -71,4 +75,52 @@ test('direct Docker consumers on a Linux server expand without guest links', () 
   fireEvent.click(screen.getByRole('button', { name: local.name }));
   expect(screen.getByText('llama-server · 13')).toBeTruthy();
   expect(screen.getAllByText('—').length).toBeGreaterThan(0);
+});
+
+test('each model has its own engine, memory and grouped consumer charts, even when idle', () => {
+  vi.stubGlobal(
+    'ResizeObserver',
+    class {
+      observe() {}
+      disconnect() {}
+    },
+  );
+  const integrated = {
+    pci: '0000:00:02.0',
+    at: card.at,
+    model: 'Intel UHD Graphics 630',
+    total: { video: 0, render: 0 },
+    observed: { vram: 0 },
+    consumers: [],
+  };
+  const arc = { ...card, model: 'Intel Arc A380', observed: { compute: 14, vram: 3e9 } };
+  const points: Pick<Point, 'at' | 'gpus'>[] = [
+    {
+      at: card.at,
+      gpus: {
+        [arc.pci]: { compute: 14, private_vram: 3e9 },
+        [integrated.pci]: { video: 0, render: 0, private_vram: 0 },
+      },
+    },
+  ];
+  render(
+    <I18nProvider unchosen="en">
+      <MemoryRouter>
+        <Graphics cards={[arc, integrated]} points={points} to="pressure" />
+      </MemoryRouter>
+    </I18nProvider>,
+  );
+  for (const sample of [integrated, arc]) {
+    expect(screen.getByText('GPU · ' + sample.model)).toBeTruthy();
+    expect(screen.getByText('Private GPU memory ≥ · ' + sample.model)).toBeTruthy();
+    expect(
+      screen.getByRole('region', { name: 'Usage by consumer · ' + sample.model }),
+    ).toBeTruthy();
+  }
+  expect(screen.queryByText(/0000:/)).toBeNull();
+  expect(screen.queryByRole('table')).toBeNull();
+  expect(screen.getAllByTitle('Private GPU memory ≥ GB · 0.00')).toHaveLength(1);
+  expect(screen.getAllByTitle('Private GPU memory ≥ GB · —')).toHaveLength(2);
+  expect(screen.getAllByTitle('Compute % · 14.00')).toHaveLength(3);
+  expect(screen.getByTitle('Video % · 0.00')).toBeTruthy();
 });

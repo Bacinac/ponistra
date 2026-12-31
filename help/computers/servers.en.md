@@ -13,7 +13,7 @@ On the {t:machine.page.system} tab, a server that still reports with the script 
 
 The menu on the server's page offers {t:watches.edit} for the name, {t:docker.pause} and {t:watches.remove}. Before removing it, also run {t:watches.uninstall} on the server; that command works after the server was removed from Ponistra too.
 
-When the report includes graphics data, each PCI address has its own table. Expand a container to see its processes. {t:machine.gpu.gpu} measures whole-card activity. {t:machine.gpu.sm} measures NVIDIA streaming multiprocessor activity. {t:machine.gpu.encode} and {t:machine.gpu.decode} show video engine activity. A dash means no reading. A process using two cards appears on both. The reporting script does not collect GPU data.
+When the report includes graphics data, each card has its own charts. The grouped bars show activity in percent on the left axis and memory in GB on the right. Expand a container to see its processes. {t:machine.gpu.gpu} measures whole-card activity. {t:machine.gpu.sm} measures NVIDIA streaming multiprocessor activity. {t:machine.gpu.encode} and {t:machine.gpu.decode} show video engine activity. A dash means no reading. A process using two cards appears on both. The reporting script does not collect GPU data.
 
 ## How it works
 

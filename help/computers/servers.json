@@ -23,8 +23,8 @@
     "watches.agentOffline"
   ],
   "describes": {
-    "frontend/src/watches/servers.tsx#Overview": "2a49755adce0",
-    "frontend/src/machines/Graphics.tsx#GraphicsCard": "d1700ccbec8e",
+    "frontend/src/watches/servers.tsx#Overview": "d663ce256d8d",
+    "frontend/src/machines/Graphics.tsx#GraphicsCard": "f988c2aeecff",
     "frontend/src/watches/servers.tsx#ServerView": "2ecb8cbf7054",
     "frontend/src/watches/servers.tsx#NewServer": "149adcea314b",
     "backend/apps/watches/report.py#read": "b1c2b023c646",

@@ -30,11 +30,11 @@
     "machine.disk.selfTest.outdated"
   ],
   "describes": {
-    "frontend/src/machines/Graphics.tsx#GraphicsCard": "d1700ccbec8e",
+    "frontend/src/machines/Graphics.tsx#GraphicsCard": "f988c2aeecff",
     "frontend/src/machines/MachinePage.tsx#Session": "791acc671054",
     "frontend/src/machines/MachinePage.tsx#SignIn": "7028288c8590",
     "frontend/src/machines/MachinePage.tsx#Shell": "34cf8d2faf24",
-    "frontend/src/machines/Overview.tsx#Overview": "5292b28905bd",
+    "frontend/src/machines/Overview.tsx#Overview": "5580016a1fc1",
     "frontend/src/machines/Overview.tsx#Allotted": "523bb4312200",
     "frontend/src/machines/Overview.tsx#down": "0cb968c6670c",
     "frontend/src/machines/Overview.tsx#DownGuests": "262b6b6f6147",
@@ -42,7 +42,7 @@
     "frontend/src/machines/Pressure.tsx#Pressure": "83adc8fad3ac",
     "frontend/src/machines/Pressure.tsx#Now": "da03d2b9bbcb",
     "frontend/src/machines/Pressure.tsx#ResourcesPart": "6fee63a9f588",
-    "frontend/src/machines/Pressure.tsx#PressureHistory": "a97a627a99aa",
+    "frontend/src/machines/Pressure.tsx#PressureHistory": "a34e19f6ceff",
     "ponistra-os:agent/API.md#Signing in": "98122bc74bab"
   }
 }

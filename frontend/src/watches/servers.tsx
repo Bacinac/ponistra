@@ -7,7 +7,7 @@ import { isMessageKey, useI18n } from '../i18n';
 import type { MessageKey } from '../i18n/hr';
 import { Button, Status, TabLinks, Wide } from '../controls';
 import { FaultCount, Line, SpaceTile, Tile } from '../machines/Line';
-import { GraphicsCard } from '../machines/Graphics';
+import { Graphics } from '../machines/Graphics';
 import { Load } from '../machines/Load';
 import { amount, Fact, Facts, Space, SpaceHead, table } from '../machines/parts';
 import { useFormats, stateWord } from '../machines/words';
@@ -209,9 +209,7 @@ function Overview({ server }: { server: Opened<Server> }) {
           <Load points={server.points} memory={server.report?.memory_total ?? undefined} />
         </section>
       )}
-      {server.report?.gpus?.map((card) => (
-        <GraphicsCard key={card.pci} card={card} />
-      ))}
+      <Graphics points={server.points ?? []} cards={server.report?.gpus ?? []} />
     </div>
   );
 }

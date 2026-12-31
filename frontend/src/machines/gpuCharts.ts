@@ -1,7 +1,25 @@
 import type { MessageKey } from '../i18n/hr';
+import type { GPUCard } from './contract';
 import type { Point } from './points';
 
-const engines = ['gpu', 'sm', 'compute', 'video', 'render', 'encode', 'decode'] as const;
+export const engines = ['gpu', 'sm', 'compute', 'video', 'render', 'encode', 'decode'] as const;
+
+export function gpuNames(points: Pick<Point, 'gpus'>[], cards: GPUCard[] = []) {
+  const slots = new Set(points.flatMap((point) => Object.keys(point.gpus ?? {})));
+  for (const card of cards) slots.add(card.pci);
+  const sorted = [...slots].sort();
+  const models = sorted.map((pci) => cards.find((card) => card.pci === pci)?.model || 'GPU');
+  const counts = new Map<string, number>();
+  return new Map(
+    sorted.map((pci, i) => {
+      const model = models[i];
+      const index = (counts.get(model) ?? 0) + 1;
+      counts.set(model, index);
+      const duplicate = models.indexOf(model) !== models.lastIndexOf(model);
+      return [pci, duplicate ? model + ' ' + index : model];
+    }),
+  );
+}
 
 interface GPUChart {
   pci: string;

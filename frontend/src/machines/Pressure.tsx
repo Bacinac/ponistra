@@ -15,7 +15,7 @@ import {
   type Span,
 } from './api';
 import type { History, PressureNow, Resource, Resources, Values } from './contract';
-import { gpuCharts } from './gpuCharts';
+import { gpuCharts, gpuNames } from './gpuCharts';
 import { Chart } from './Chart';
 import { Outdated } from './Resources';
 import { amount, Fact, Facts, Loaded, Meter, table } from './parts';
@@ -292,6 +292,7 @@ export function PressureHistory({ guest }: { guest?: string }) {
   const format = useFormats();
   const [span, setSpan] = useState<Span>('90m');
   const history = useHistory(span, guest);
+  const names = gpuNames(history.data?.points ?? [], usePressure().data?.gpus);
   // The processor is drawn in percent of the cores the guest or the machine has.
   const machineCores = useMachine().data?.hardware.cpus;
   const guestCores = useGuests().data?.find((each) => each.name === guest)?.resources?.cpu.cores;
@@ -347,7 +348,7 @@ export function PressureHistory({ guest }: { guest?: string }) {
                 {gpuCharts(points).map(({ pci, title, series, memory }) => (
                   <Chart
                     key={pci + title}
-                    title={t(title) + ' · ' + pci}
+                    title={t(title) + ' · ' + names.get(pci)}
                     times={points.map((point) => new Date(point.at))}
                     series={series.map((each) => ({ ...each, label: t(each.label) }))}
                     format={memory ? format.space : format.percent}

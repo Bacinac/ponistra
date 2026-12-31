@@ -21,6 +21,7 @@ import {
   useGuest,
   useGuestUpdates,
   useHistory,
+  usePressure,
   useMachineWrite,
   useRecipes,
   useStandbyCopies,
@@ -68,23 +69,27 @@ export function Guest() {
 function GuestLoad({ guest }: { guest: GuestData }) {
   const { t } = useI18n();
   const history = useHistory('90m', guest.name);
+  const cards = usePressure().data?.gpus;
   const { resources } = guest;
   return (
-    <section aria-label={t('machine.page.pressure')}>
-      {resources ? (
-        <Sampled query={history}>
-          {(points) => (
-            <Load
-              points={guestPoints(points, resources.cpu.cores)}
-              memory={resources.memory.limit}
-              to="?tab=history"
-            />
-          )}
-        </Sampled>
-      ) : (
-        <Outdated />
-      )}
-    </section>
+    <>
+      <section aria-label={t('machine.page.pressure')}>
+        {resources ? (
+          <Sampled query={history}>
+            {(points) => (
+              <Load
+                points={guestPoints(points, resources.cpu.cores)}
+                memory={resources.memory.limit}
+                to="?tab=history"
+              />
+            )}
+          </Sampled>
+        ) : (
+          <Outdated />
+        )}
+      </section>
+      <Graphics points={history.data?.points} cards={cards} guest={guest.name} to="?tab=history" />
+    </>
   );
 }
 
@@ -297,7 +302,6 @@ function GuestParts({ guest }: { guest: GuestData }) {
         )}
       </section>
       {running && <GuestLoad guest={guest} />}
-      {running && <Graphics guest={guest.name} />}
       <Tabs
         label={shown(guest)}
         tabs={[

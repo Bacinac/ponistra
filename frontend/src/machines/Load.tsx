@@ -1,7 +1,6 @@
 import { Link } from 'react-router';
 import { useI18n } from '../i18n';
 import type { MessageKey } from '../i18n/hr';
-import { gpuCharts } from './gpuCharts';
 import { Plot, Swatch } from './Chart';
 import { LEAST, type Point } from './points';
 import { useFormats } from './words';
@@ -72,27 +71,14 @@ export function Load({
           format={format.rate}
           least={LEAST.rate}
         />
-        {gpuCharts(points).map(({ pci, title, series, memory, whole }) => (
-          <LoadTile
-            key={pci + title}
-            title={title}
-            pci={pci}
-            series={series}
-            points={points}
-            to={to}
-            format={memory ? format.space : format.percent}
-            whole={whole}
-            least={memory ? LEAST.space : undefined}
-          />
-        ))}
       </Wide>
     </div>
   );
 }
 
-function LoadTile({
+export function LoadTile({
   title,
-  pci,
+  model,
   points,
   to,
   series,
@@ -101,8 +87,8 @@ function LoadTile({
   least,
 }: {
   title: MessageKey;
-  pci?: string;
-  points: Point[];
+  model?: string;
+  points: Pick<Point, 'at'>[];
   to?: string;
   series: { label: MessageKey; values: (number | null)[] }[];
   format: (value: number) => string;
@@ -110,7 +96,7 @@ function LoadTile({
   least?: number;
 }) {
   const { t } = useI18n();
-  const heading = pci ? t(title) + ' · ' + pci : t(title);
+  const heading = model ? t(title) + ' · ' + model : t(title);
   const named = series.map((each) => ({ ...each, label: t(each.label) }));
   const last = named.map(({ label, values }) => {
     const value = values.at(-1);

@@ -8,6 +8,7 @@ import {
   unsupported,
   useGuests,
   useHistory,
+  usePressure,
   useMachine,
   useGuestUsage,
   useStandbys,
@@ -30,6 +31,7 @@ export function Overview() {
   const { t } = useI18n();
   const machine = useMachine();
   const history = useHistory('90m');
+  const cards = usePressure().data?.gpus;
   const { failedContainers } = useSlots();
   return (
     <div className="flex flex-col gap-6">
@@ -49,7 +51,7 @@ export function Overview() {
                 )}
               </Sampled>
             </section>
-            <Graphics />
+            <Graphics points={history.data?.points} cards={cards} to="pressure" />
             {os.variant === 'base' && <DownGuests />}
           </>
         )}

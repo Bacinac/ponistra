@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { gpuCharts } from './gpuCharts';
+import { gpuCharts, gpuNames } from './gpuCharts';
 
 test('charts separate slots, preserve zero and leave gaps in partial history', () => {
   expect(gpuCharts([{}])).toEqual([]);
@@ -25,4 +25,20 @@ test('charts separate slots, preserve zero and leave gaps in partial history', (
     [null, 1, null],
   ]);
   expect(charts[3].whole).toBe(8);
+});
+
+test('card names are stable across discovery order and repeated models', () => {
+  const card = { at: '', model: 'Tesla P100', consumers: [] };
+  const cards = [
+    { ...card, pci: 'b' },
+    { ...card, pci: 'a' },
+  ];
+  expect([...gpuNames([{ gpus: { b: { gpu: 0 } } }], cards)]).toEqual([
+    ['a', 'Tesla P100 1'],
+    ['b', 'Tesla P100 2'],
+  ]);
+  expect([...gpuNames([{ gpus: { x: {}, y: {} } }])]).toEqual([
+    ['x', 'GPU 1'],
+    ['y', 'GPU 2'],
+  ]);
 });
