@@ -82,7 +82,25 @@ async def _participants(room: str) -> list[dict]:
     answer = await _asked("ListParticipants", {"room": room}, key)
     if answer.status_code == 404:
         return []
-    return answer.json().get("participants", [])
+    return [
+        each for each in answer.json().get("participants", []) if each.get("identity") != "gallery"
+    ]
+
+
+def video_key(room: str, identity: str, name: str, *, publish: bool) -> str:
+    """Only the bridge can subscribe in the separate camera room."""
+    grants = {
+        "room": room,
+        "roomJoin": True,
+        "canPublish": publish,
+        "canSubscribe": not publish,
+        "canPublishData": False,
+    }
+    if identity == "gallery" and publish:
+        grants["canUpdateOwnMetadata"] = True
+    if publish:
+        grants["canPublishSources"] = ["camera"]
+    return _signed({"sub": identity, "name": name, "video": grants}, JOINING)
 
 
 async def _asked(method: str, given: dict, key: str) -> httpx2.Response:

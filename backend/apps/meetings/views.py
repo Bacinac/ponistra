@@ -26,7 +26,7 @@ from apps.mail import sending
 from apps.mail.imap import Failed
 from apps.users.models import User
 
-from . import helping, livekit, lobby, recordings, rings, rooms, stage
+from . import helping, livekit, lobby, recordings, rings, rooms, stage, video
 from .models import Guest, Meeting, Recording, Ring
 from .tabs import named
 
@@ -193,7 +193,7 @@ def join(request, pk):
     conversations.added(found.conversation, [user])
     identity = f"{user.pk}.{secrets.token_hex(4)}"
     name = user.get_full_name() or user.email
-    return JsonResponse({"token": livekit.joining(str(found.id), identity, name)})
+    return JsonResponse(video.admission(str(found.id), identity, name))
 
 
 @api("POST")
@@ -371,8 +371,7 @@ def guest_join(request, pk):
     if found.state != Guest.State.ADMITTED:
         raise Refused(403, "not_admitted")
     identity = f"{livekit.guest_identity(found.pk)}.{secrets.token_hex(4)}"
-    token = livekit.joining(str(found.meeting_id), identity, found.name, guest=True)
-    return JsonResponse({"token": token})
+    return JsonResponse(video.admission(str(found.meeting_id), identity, found.name, guest=True))
 
 
 @api("PATCH")

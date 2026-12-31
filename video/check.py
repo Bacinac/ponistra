@@ -35,3 +35,24 @@ for device in ["CPU", "GPU"]:
         assert errors.mean() < 1 and errors.max() < 16
     reference = np.array(results)
     assert results[0].max() > 0 and not results[2].any()
+
+
+def check_effects():
+    from effects import graph
+
+    height, width = 180, 320
+    source = np.full(height * width * 3 // 2, 128, np.uint8)
+    source[: height * width] = np.tile([60, 170], height * width // 2)
+    for mode in ("none", "soft", "strong", "image"):
+        pipeline = graph(model(), height, width, mode, True, True)
+        args = [source]
+        if mode == "image":
+            args.append(np.full(1920 * 1080 * 3 // 2, 79, np.uint8))
+        actual = core.compile_model(pipeline, "GPU")(args)[0]
+        expected = core.compile_model(pipeline, "CPU")(args)[0]
+        assert actual.shape == source.shape
+        assert np.mean(np.abs(actual.astype(float) - expected)) < 3
+        assert not np.array_equal(actual, source)
+
+
+check_effects()

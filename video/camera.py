@@ -1,4 +1,4 @@
-"""A single Intel GPU inference queue. Only the authenticated backend sends RGB here."""
+"""One Intel GPU queue for private previews and the bridge's decoded video."""
 
 import logging
 from http.server import BaseHTTPRequestHandler, HTTPServer
@@ -9,6 +9,8 @@ import numpy as np
 import openvino as ov
 from openvino import opset13 as op
 from openvino.frontend import ConversionExtension, FrontEndManager
+
+from effects import Effects
 
 log = logging.getLogger(__name__)
 SIDE = 256
@@ -93,7 +95,9 @@ class Video(HTTPServer):
     def __init__(self):
         core = ov.Core()
         self.device = core.get_property("GPU", "FULL_DEVICE_NAME")
-        self.compiled = core.compile_model(model(), "GPU", {"INFERENCE_PRECISION_HINT": "f32"})
+        network = model()
+        self.effects = Effects(core, network)
+        self.compiled = core.compile_model(network, "GPU", {"INFERENCE_PRECISION_HINT": "f32"})
         mask(self.compiled, bytes(SIZE))
         self.compute = Compute()
         log.info("Ready on %s", self.device)
@@ -121,6 +125,8 @@ class Frame(BaseHTTPRequestHandler):
         self.answer(self.server.device.encode(), 0)
 
     def do_POST(self):
+        if self.path.startswith("/shape/"):
+            return self.shape()
         if self.headers.get("Content-Length") != str(SIZE):
             return self.send_error(400)
         rgb = self.rfile.read(SIZE)
@@ -128,6 +134,31 @@ class Frame(BaseHTTPRequestHandler):
         try:
             result = mask(self.server.compiled, rgb)
         except (ValueError, RuntimeError):
+            log.exception("GPU processing failed")
+            return self.send_error(503)
+        self.answer(result, perf_counter() - started)
+
+    def shape(self):
+        try:
+            w, h, mode = self.path.removeprefix("/shape/").split("/")
+            width, height = int(w), int(h)
+            size = width * height * 3 // 2
+            if (
+                min(width, height) < 48
+                or max(width, height) > 1920
+                or (width | height) % 2
+                or size > 1920 * 1080 * 3 // 2
+                or self.headers.get("Content-Length") != str(size)
+            ):
+                return self.send_error(400)
+            video = self.rfile.read(size)
+            if len(video) != size:
+                return self.send_error(400)
+            started = perf_counter()
+            result = self.server.effects.apply(width, height, mode, video)
+        except ValueError:
+            return self.send_error(400)
+        except (RuntimeError, OSError):
             log.exception("GPU processing failed")
             return self.send_error(503)
         self.answer(result, perf_counter() - started)

@@ -8,6 +8,7 @@ import {
   type LocalTrack,
   type LocalVideoTrack,
   type Participant,
+  type RemoteParticipant,
   Room,
   RoomEvent,
   Track,
@@ -36,6 +37,7 @@ import { useI18n } from './i18n';
 import type { MessageKey } from './i18n/hr';
 import { AtDoor, type Guesting, type Joining } from './guest';
 import { resound, Shaping, type ShapingState, soundOf, type CallChoices } from './camera';
+import { CameraRoom, type CallRoom } from './cameraRoom';
 import { LookItems, ShapingNotice } from './callChoices';
 import { keepDevice, keptDevice, type Kind, type Look, useLook } from './callLook';
 import { AddPeople, Rings } from './invite';
@@ -71,6 +73,10 @@ const REDRAWN = [
   RoomEvent.ParticipantDisconnected,
   RoomEvent.TrackSubscribed,
   RoomEvent.TrackUnsubscribed,
+  RoomEvent.TrackPublished,
+  RoomEvent.TrackUnpublished,
+  RoomEvent.ParticipantMetadataChanged,
+  RoomEvent.ParticipantAttributesChanged,
   RoomEvent.TrackMuted,
   RoomEvent.TrackUnmuted,
   RoomEvent.LocalTrackPublished,
@@ -138,16 +144,19 @@ export default function Call({
 }) {
   const ready = async () => (make ? make() : meeting);
   const [own, setOwn] = useState<Own | null>(null);
-  const [room, setRoom] = useState<Room | null>(null);
+  const [room, setRoom] = useState<CallRoom | null>(null);
   const [stage, setStage] = useState<Stage>('before');
   const look = useLook(!!guest);
   const [notice, setNotice] = useState<ShapingState>({ error: null });
   const [shaping] = useState(() => new Shaping(look.choices, look.own, setNotice, !guest));
   const chosen = JSON.stringify(look.choices);
-  useEffect(
-    () => shaping.choose(JSON.parse(chosen), look.own, look.server),
-    [shaping, chosen, look.own, look.server],
-  );
+  useEffect(() => {
+    if (room?.cameras) {
+      void room.cameras
+        .update(room.cameras.track, JSON.parse(chosen), look.own, !!look.server)
+        .catch((error: Error) => setNotice({ error }));
+    } else shaping.choose(JSON.parse(chosen), look.own, look.server);
+  }, [shaping, chosen, look.own, look.server, room]);
 
   // The browser processes the sound of a microphone as it is taken, so a changed choice takes it
   // anew; one turned on later in the call is taken with the choice as it is then.
@@ -190,12 +199,12 @@ export default function Call({
   const join = useMutation({
     mutationFn: async () => {
       const { id } = await ready();
-      const { token } = guest
+      const { token, camera } = guest
         ? await guest.enter()
         : await postJson<Joining>(`/api/meetings/${id}/join`);
       // What was turned off before joining is turned on later as a new track of the device chosen.
-      if (own?.video && !own.video.isMuted) await shaping.prepare(own.video);
-      const made = new Room({
+      if (!camera && own?.video && !own.video.isMuted) await shaping.prepare(own.video);
+      const made: CallRoom = new Room({
         ...ROOM_VIDEO,
         publishDefaults: { ...ROOM_VIDEO.publishDefaults, videoCodec: await videoCodec() },
         audioCaptureDefaults: { deviceId: await own?.audio?.getDeviceId(false), ...sound },
@@ -209,11 +218,22 @@ export default function Call({
         setStage(reason === DisconnectReason.CLIENT_INITIATED ? 'left' : 'dropped');
         setRoom(null);
       });
-      await made.connect(signalling(), token);
-      for (const track of [own?.audio, own?.video]) {
-        if (!track) continue;
-        if (track.isMuted) track.stop();
-        else await made.localParticipant.publishTrack(track);
+      try {
+        await made.connect(signalling(), token, { autoSubscribe: !camera });
+        if (camera) {
+          made.cameras = new CameraRoom(shaping);
+          await made.cameras.connect(made, signalling(), camera);
+        }
+        for (const track of [own?.audio, own?.video]) {
+          if (!track) continue;
+          if (track.isMuted) track.stop();
+          else if (made.cameras && track === own?.video)
+            await made.cameras.update(track, look.choices, look.own, !!look.server);
+          else await made.localParticipant.publishTrack(track);
+        }
+      } catch (error) {
+        await made.disconnect();
+        throw error;
       }
       return made;
     },
@@ -515,7 +535,7 @@ function MemberInside({
   ...shaped
 }: {
   meeting: Shown;
-  room: Room;
+  room: CallRoom;
   look: Look;
   shaping: Shaping;
   notice: ShapingState;
@@ -537,7 +557,7 @@ function Inside({
   onFailed,
 }: {
   meeting: Shown;
-  room: Room;
+  room: CallRoom;
   talk: Talk;
   guest: boolean;
   guestKey?: string | null;
@@ -556,16 +576,40 @@ function Inside({
   useEffect(() => {
     const redrawn = () => redraw();
     for (const event of REDRAWN) room.on(event, redrawn);
+    for (const event of REDRAWN) room.cameras?.room.on(event, redrawn);
     return () => {
       for (const event of REDRAWN) room.off(event, redrawn);
+      for (const event of REDRAWN) room.cameras?.room.off(event, redrawn);
     };
   }, [room]);
 
   const local = room.localParticipant;
-  const camera = local.getTrackPublication(Track.Source.Camera)?.track as
-    LocalVideoTrack | undefined;
-  useEffect(() => shaping.follow(camera), [shaping, camera]);
-  const everyone: Participant[] = [local, ...room.remoteParticipants.values()];
+  const camera =
+    room.cameras?.track ??
+    (local.getTrackPublication(Track.Source.Camera)?.track as LocalVideoTrack | undefined);
+  useEffect(() => {
+    if (!room.cameras) shaping.follow(camera);
+  }, [shaping, camera, room]);
+  const gallery = room.remoteParticipants.get('gallery');
+  const failedCamera = gallery?.attributes[`failed-${local.identity}`];
+  const processorFailed =
+    room.cameras &&
+    (!gallery ||
+      (!!failedCamera &&
+        failedCamera ===
+          room.cameras.room.localParticipant.getTrackPublication(Track.Source.Camera)?.trackSid));
+  const everyone: Participant[] = [local, ...room.remoteParticipants.values()].filter(
+    (p) => p.identity !== 'gallery',
+  );
+  useEffect(() => {
+    if (!room.cameras) return;
+    for (const person of room.remoteParticipants.values()) {
+      if (person === gallery) continue;
+      for (const pub of person.trackPublications.values()) {
+        if (!pub.isDesired) pub.setSubscribed(true);
+      }
+    }
+  });
   const sharing = everyone.find((each) => each.isScreenShareEnabled);
   const shared = sharing?.getTrackPublication(Track.Source.ScreenShare);
   const switched = (enable: Promise<unknown>) =>
@@ -574,7 +618,8 @@ function Inside({
     });
   const switchCamera = async () => {
     if (camera) {
-      await local.unpublishTrack(camera, true);
+      if (room.cameras) await room.cameras.update(undefined, look.choices, look.own, !!look.server);
+      else await local.unpublishTrack(camera, true);
       return;
     }
     const video = await createLocalVideoTrack({
@@ -582,8 +627,11 @@ function Inside({
       deviceId: keptDevice('videoinput'),
     });
     try {
-      await shaping.prepare(video);
-      await local.publishTrack(video);
+      if (room.cameras) await room.cameras.update(video, look.choices, look.own, !!look.server);
+      else {
+        await shaping.prepare(video);
+        await local.publishTrack(video);
+      }
     } catch (error) {
       video.stop();
       throw error;
@@ -632,7 +680,36 @@ function Inside({
           (meeting.planned ? <CopyLink link={meeting.link} /> : <AddPeople meeting={meeting} />)}
       </header>
       {recording.question}
-      <ShapingNotice state={notice} onRetry={() => shaping.retry()} />
+      {processorFailed ? (
+        <div
+          role="alert"
+          className="flex items-center gap-2 bg-panel px-4 py-1 text-sm text-danger"
+        >
+          {t('meeting.shapingFailed')}
+          {gallery && (
+            <Button
+              onClick={() =>
+                void room.cameras
+                  ?.update(camera, look.choices, look.own, !!look.server, true)
+                  .catch(onFailed)
+              }
+            >
+              {t('meeting.retry')}
+            </Button>
+          )}
+        </div>
+      ) : (
+        <ShapingNotice
+          state={notice}
+          onRetry={() =>
+            room.cameras
+              ? void room.cameras
+                  .update(camera, look.choices, look.own, !!look.server, true)
+                  .catch(onFailed)
+              : shaping.retry()
+          }
+        />
+      )}
       {staging.error && (
         <p role="alert" className="bg-panel px-4 py-1 text-sm text-danger">
           {errorMessage(staging.error, t)}
@@ -690,6 +767,7 @@ function Inside({
           {mine && <BoardChanges meeting={meeting.id} />}
           {!(meeting.help && presented) && (
             <Tiles
+              gallery={gallery}
               everyone={everyone}
               beside={presented}
               wide={wide}
@@ -742,7 +820,7 @@ function Inside({
           offLabel="meeting.micOn"
         />
         <Switch
-          on={local.isCameraEnabled}
+          on={room.cameras ? !!camera : local.isCameraEnabled}
           onClick={() => void switchCamera().catch(onFailed)}
           onIcon={Video}
           offIcon={VideoOff}
@@ -776,10 +854,14 @@ function Inside({
         <Devices
           timing={notice.timing}
           video={camera}
-          active={(kind) => room.getActiveDevice(kind)}
+          active={(kind) =>
+            (kind === 'videoinput' && room.cameras ? room.cameras.room : room).getActiveDevice(kind)
+          }
           onChoose={(kind, device) => {
             keepDevice(kind, device);
-            void room.switchActiveDevice(kind, device);
+            void (
+              kind === 'videoinput' && room.cameras ? room.cameras.room : room
+            ).switchActiveDevice(kind, device);
           }}
           speakers
           look={look}
@@ -837,17 +919,113 @@ function named(participant: Participant, t: (key: MessageKey) => string): string
 }
 
 function Tiles({
+  gallery,
   everyone,
   beside,
   wide,
   speakers,
 }: {
+  gallery?: RemoteParticipant;
   everyone: Participant[];
   beside: boolean;
   wide: boolean;
   speakers: Participant[];
 }) {
   const { t } = useI18n();
+  const grid = gallery?.getTrackPublicationByName('grid');
+  const speaking = speakers[0]?.identity;
+  const [focus, setFocus] = useState<string>();
+  const [showing, setShowing] = useState<string>();
+  useEffect(() => {
+    if (!grid || !speaking) return;
+    const timer = setTimeout(() => setFocus(speaking), 450);
+    return () => clearTimeout(timer);
+  }, [grid, speaking]);
+  const requested = grid && focus ? gallery?.getTrackPublicationByName(focus) : undefined;
+  useEffect(() => {
+    if (!gallery) return;
+    for (const pub of gallery.videoTrackPublications.values()) {
+      const wanted =
+        !grid || pub === grid || pub === requested || (!!requested && pub.trackName === showing);
+      if (pub.isDesired !== wanted) pub.setSubscribed(wanted);
+    }
+  });
+  if (grid && gallery) {
+    const large = requested && everyone.find((person) => person.identity === showing);
+    const portrait = large && gallery.getTrackPublicationByName(large.identity)?.track;
+    const order: string[] = gallery.metadata ? JSON.parse(gallery.metadata) : [];
+    const columns = Math.ceil(Math.sqrt(order.length));
+    const rows = Math.ceil(order.length / columns);
+    return (
+      <div
+        className={
+          beside && wide
+            ? 'flex w-64 shrink-0 flex-col gap-2'
+            : 'flex min-h-0 min-w-0 flex-1 flex-col gap-2'
+        }
+      >
+        {(portrait || requested?.track) && (
+          <div className="relative min-h-0 flex-[2] overflow-hidden rounded-lg bg-panel">
+            {[...new Set([showing, focus])].map((identity) => {
+              const video = identity && gallery.getTrackPublicationByName(identity)?.track;
+              if (!video) return null;
+              return (
+                <div
+                  key={identity}
+                  className={`absolute inset-0 ${identity === showing ? '' : 'opacity-0'}`}
+                >
+                  <TrackView
+                    contained
+                    track={video}
+                    onPlaying={() => {
+                      if (identity === focus) setShowing(identity);
+                    }}
+                  />
+                </div>
+              );
+            })}
+            {large && <Label name={named(large, t)} muted={!large.isMicrophoneEnabled} />}
+          </div>
+        )}
+        <div className="flex min-h-0 flex-1 items-center justify-center [container-type:size]">
+          <div className="relative aspect-video w-[min(100%,177.777cqh)] overflow-hidden rounded-lg bg-panel">
+            {grid.track && <TrackView contained track={grid.track} />}
+            {order.map((identity, i) => {
+              const person = everyone.find((each) => each.identity === identity);
+              if (!person) return null;
+              const name = named(person, t);
+              return (
+                <div
+                  key={identity}
+                  role="group"
+                  aria-label={name}
+                  className={`absolute overflow-hidden ${speakers.includes(person) ? 'ring-2 ring-inset ring-accent' : ''}`}
+                  style={{
+                    left: `${((i % columns) * 100) / columns}%`,
+                    top: `${(Math.floor(i / columns) * 100) / rows}%`,
+                    width: `${100 / columns}%`,
+                    height: `${100 / rows}%`,
+                  }}
+                >
+                  <Label name={name} muted={!person.isMicrophoneEnabled} />
+                </div>
+              );
+            })}
+          </div>
+        </div>
+        {everyone
+          .filter((p) => !order.includes(p.identity))
+          .map((p) => (
+            <span
+              key={p.identity}
+              className={speakers.includes(p) ? 'font-semibold text-accent' : 'text-muted'}
+            >
+              {named(p, t)}
+            </span>
+          ))}
+      </div>
+    );
+  }
   const count = everyone.length;
   const columns = beside
     ? 1
@@ -874,7 +1052,9 @@ function Tiles({
       style={beside ? undefined : { gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` }}
     >
       {everyone.map((participant) => {
-        const camera = participant.getTrackPublication(Track.Source.Camera);
+        const camera =
+          gallery?.getTrackPublicationByName(participant.identity) ??
+          participant.getTrackPublication(Track.Source.Camera);
         const seen = camera?.track && !camera.isMuted ? camera.track : undefined;
         const name = named(participant, t);
         return (
@@ -917,10 +1097,12 @@ function TrackView({
   track,
   mirrored,
   contained,
+  onPlaying,
 }: {
   track: Track;
   mirrored?: boolean;
   contained?: boolean;
+  onPlaying?: () => void;
 }) {
   const ref = useRef<HTMLVideoElement>(null);
   useEffect(() => {
@@ -934,6 +1116,7 @@ function TrackView({
   return (
     <video
       ref={ref}
+      onPlaying={onPlaying}
       muted
       playsInline
       className={`size-full ${contained ? 'object-contain' : 'object-cover'} ${

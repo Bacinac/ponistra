@@ -28,6 +28,7 @@ interface Door {
 /** The key a participant enters the room with. */
 export interface Joining {
   token: string;
+  camera?: string;
 }
 
 export interface Guesting {

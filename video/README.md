@@ -1,6 +1,6 @@
-# Optional Intel camera segmentation
+# Optional Intel video processing
 
-Only the camera service needs an Intel DRM render node. It shares the private
+The camera and bridge services use the same Intel DRM render node and the private
 recording network with the backend. No port is published. Start it after the
 main stack, with the path and numeric group of the render device on that host.
 The record network defaults to ponistra_record. Set RECORD_NETWORK if needed.
@@ -15,11 +15,25 @@ docker compose -f video/compose.yaml up -d --wait
 
 Set PONISTRA_CAMERA_GPU=1 in the installation environment on this host
 and recreate the backend. Leave it unset on hosts without this service.
-Stop the camera service before removing the recording network.
+Stop both services before removing the recording network.
 After a model or runtime change, repeat the build and synthetic comparison.
 
-The browser opts in separately on each call. Every JPEG contains one unblurred
-256 by 256 frame. Django authenticates the request, checks its size, and sends
-RGB only to the local service. The browser applies the returned mask to the same
-frame. A failed request stops new frames until the participant retries or changes
-the setting. The service uses a single OpenVINO GPU queue in FP32.
+The bridge runs a synthetic H.264 encode, decode and resize on the selected
+device before it listens. Run `docker compose -f video/compose.yaml run --rm
+--no-deps bridge check` to probe only the codec. A missing hardware implementation
+fails startup. For installations without the Intel services leave
+PONISTRA_CAMERA_GPU unset. Deploy both services with the matching backend and
+browser, between calls.
+
+The camera preview can request a mask for a 256 × 256 JPEG with per-call
+permission. In the call each browser publishes a single H.264 camera in a
+separate LiveKit room with a publish-only key. Only the bridge has a subscription
+key for this room. With permission it processes the decoded NV12 picture in
+OpenVINO. Without permission, and with a custom background, selected effects run
+in the browser before publication. No video or masks are stored by the bridge.
+
+Intel oneVPL decodes, scales and encodes video. The bridge places resized tiles
+into a shared NV12 frame and publishes a 15 fps gallery from three cameras,
+plus the processed individual cameras, with simulcast layers. The speaker and
+gallery are subscribed independently. Audio and screen sharing remain in the
+meeting room. The recorder takes only individual tracks from that room.

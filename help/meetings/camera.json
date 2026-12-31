@@ -4,6 +4,9 @@
   "covers": [],
   "quiet": [],
   "describes": {
+    "frontend/src/cameraRoom.ts#CameraRoom": "752a16055248",
+    "frontend/src/cameraRoom.ts#effect": "0315528b2457",
+    "backend/apps/meetings/video.py#admission": "1e038198b931",
     "frontend/src/camera.ts#Shaping": "ae9df21b5695",
     "frontend/src/shaper.ts#Shaped": "4e8560a45199",
     "frontend/src/camera.ts#soundOf": "5cc63948f5b2",

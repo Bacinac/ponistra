@@ -11,10 +11,36 @@ from PIL import Image
 from apps.core.api import Refused, api, body
 from apps.core.views import admitted
 
+from . import livekit
+
 log = getLogger(__name__)
 SIDE = 256
 MAX_JPEG = 128 * 1024
 SERVICE = "http://camera:8080/"
+BRIDGE = "http://bridge:8081/rooms/"
+
+
+def admission(room: str, identity: str, name: str, *, guest: bool = False) -> dict:
+    answer = {"token": livekit.joining(room, identity, name, guest)}
+    if not settings.CAMERA_GPU:
+        return answer
+    cameras = f"cameras-{room}"
+    try:
+        with httpx2.Client(timeout=12, trust_env=False) as client:
+            response = client.post(
+                BRIDGE + room,
+                json={
+                    "url": livekit.address(),
+                    "input": livekit.video_key(cameras, "gallery", "", publish=False),
+                    "output": livekit.video_key(room, "gallery", "", publish=True),
+                },
+            )
+            response.raise_for_status()
+    except httpx2.HTTPError as error:
+        log.warning("Video bridge unavailable: %s", type(error).__name__)
+        raise Refused(503, "camera_unavailable") from error
+    answer["camera"] = livekit.video_key(cameras, identity, name, publish=True)
+    return answer
 
 
 def _rgb(request):

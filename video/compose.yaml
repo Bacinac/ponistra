@@ -3,10 +3,11 @@ services:
   camera:
     image: ponistra/camera:intel
     build:
-      context: ..
-      dockerfile: video/Dockerfile
+      context: .
+      additional_contexts:
+        assets: ../frontend/src/assets
     devices:
-      - ${RENDER_NODE:?set the Intel render node}:/dev/dri/renderD128
+      - ${RENDER_NODE:?set the Intel render node}:${RENDER_NODE}
     group_add:
       - "${RENDER_GROUP:?set the render group id}"
     cap_drop: [ALL]
@@ -18,6 +19,34 @@ services:
     networks: [record]
     healthcheck:
       test: ["CMD", "python3", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080',timeout=2).read()"]
+      interval: 30s
+      start_period: 15s
+  bridge:
+    image: ponistra/video-bridge:intel
+    build:
+      context: bridge
+      additional_contexts:
+        recorder: ../recorder
+    depends_on:
+      camera:
+        condition: service_healthy
+    environment:
+      RENDER_NODE: ${RENDER_NODE}
+    devices:
+      - ${RENDER_NODE:?set the Intel render node}:${RENDER_NODE}
+    group_add:
+      - "${RENDER_GROUP:?set the render group id}"
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    read_only: true
+    tmpfs:
+      - /tmp:size=128m
+    restart: unless-stopped
+    networks: [record]
+    extra_hosts:
+      - host.docker.internal:host-gateway
+    healthcheck:
+      test: ["CMD", "/bridge", "health"]
       interval: 30s
       start_period: 15s
 networks:

@@ -90,12 +90,12 @@ func record(asked started, folder string, ended func()) (*recording, error) {
 	callback.OnParticipantConnected = func(*lksdk.RemoteParticipant) { r.company() }
 	callback.OnParticipantDisconnected = func(*lksdk.RemoteParticipant) { r.company() }
 	callback.OnDisconnected = func() { go r.finish(true) }
-	room, err := lksdk.ConnectToRoomWithToken(asked.URL, asked.Token, callback, lksdk.WithAutoSubscribe(true))
+	r.room = lksdk.NewRoom(callback)
+	err = r.room.JoinWithToken(asked.URL, asked.Token, lksdk.WithAutoSubscribe(true))
 	if err != nil {
 		parts.Close()
 		return nil, err
 	}
-	r.room = room
 	r.company()
 	r.settled()
 	return r, nil
@@ -153,7 +153,7 @@ func (r *recording) company() {
 	if r.room == nil {
 		return
 	}
-	if len(r.room.GetRemoteParticipants()) > 0 {
+	if r.hasPeople() {
 		if r.alone != nil {
 			r.alone.Stop()
 			r.alone = nil
@@ -162,14 +162,34 @@ func (r *recording) company() {
 	}
 	if r.alone == nil {
 		r.alone = time.AfterFunc(empty, func() {
-			if len(r.room.GetRemoteParticipants()) == 0 {
+			if !r.hasPeople() {
 				r.finish(true)
 			}
 		})
 	}
 }
 
+func (r *recording) hasPeople() bool {
+	for _, participant := range r.room.GetRemoteParticipants() {
+		if participant.Identity() != "gallery" {
+			return true
+		}
+	}
+	return false
+}
+
 func (r *recording) subscribed(track *webrtc.TrackRemote, publication *lksdk.RemoteTrackPublication, participant *lksdk.RemoteParticipant) {
+	if participant.Identity() == "gallery" {
+		if publication.Name() == "grid" {
+			r.took()
+			return
+		}
+		participant = r.room.GetParticipantByIdentity(publication.Name())
+		if participant == nil {
+			r.took()
+			return
+		}
+	}
 	who := part{
 		Identity: participant.Identity(),
 		Name:     participant.Name(),
