@@ -63,6 +63,8 @@ Poslužitelj može biti usmjernik lokacije, s njezinim adresama, imenima, VLAN-o
 
 ### Bez Ponistre
 
+Slika sustava Ponistra OS sadrži vlastitu stranicu računala i zaslon za prijavu na radnu stanicu. Obje su stranice izrađene iz iste inačice Ponistre i ažuriraju se s operacijskim sustavom. Stranica koju otvorite iz modula {t:rail.computers} ažurira se s Ponistrom.
+
 Bez Ponistre poslužitelj radi dalje s onim što je zadnje imao, gostima, sigurnosnim kopijama i mrežom lokacije, a na njegovu stranicu prijavljuje se lokalni račun. Radna stanica zadržava svoje postavke i programsku traku koju je zadnju dobila.
 
 ## Ograničenja

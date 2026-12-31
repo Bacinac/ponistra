@@ -63,6 +63,8 @@ A server can be a site's router, with its addresses, names, VLANs, internet conn
 
 ### Without Ponistra
 
+Each Ponistra OS image includes the computer's own page and the workstation sign-in screen built from the same revision of Ponistra. Both update with the operating system. The page opened from {t:rail.computers} updates with Ponistra.
+
 Without Ponistra a server keeps working on what it last had, guests, backups and the site's network, and its page signs in with a local account. A workstation keeps its settings and the taskbar it last had.
 
 ## Limits
