@@ -1,4 +1,5 @@
 import { useLayoutEffect, useRef, useState, type PointerEvent } from 'react';
+import { Wide } from '../controls';
 import { CHART_COLORS, onScreen } from '../editor/colors';
 import { useI18n } from '../i18n';
 
@@ -61,7 +62,7 @@ export function Swatch({ index }: { index: number }) {
 export function Legend({ items }: { items: LegendItem[] }) {
   return (
     <div className="@container/legend min-w-0">
-      <div className="flex items-center gap-1.5 overflow-x-auto text-xs whitespace-nowrap tabular-nums @max-[375px]/legend:text-[11px] @max-[340px]/legend:tracking-tight @[375px]/legend:gap-2 @[435px]/legend:gap-4">
+      <Wide className="flex items-center gap-1 text-xs whitespace-nowrap tabular-nums @max-[375px]/legend:tracking-tight @max-[340px]/legend:tracking-tighter @[340px]/legend:gap-1.5 @[375px]/legend:gap-2 @[435px]/legend:gap-4">
         {items.map(({ label, short, value, total, color }, index) => (
           <span
             key={label}
@@ -87,7 +88,7 @@ export function Legend({ items }: { items: LegendItem[] }) {
             {total && <span className="text-muted">/ {total}</span>}
           </span>
         ))}
-      </div>
+      </Wide>
     </div>
   );
 }
