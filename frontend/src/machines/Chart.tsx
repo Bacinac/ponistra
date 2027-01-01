@@ -62,7 +62,7 @@ export function Swatch({ index }: { index: number }) {
 export function Legend({ items }: { items: LegendItem[] }) {
   return (
     <div className="@container/legend min-w-0">
-      <Wide className="flex items-center gap-1 text-xs whitespace-nowrap tabular-nums @max-[375px]/legend:tracking-tight @max-[340px]/legend:tracking-tighter @[340px]/legend:gap-1.5 @[375px]/legend:gap-2 @[435px]/legend:gap-4">
+      <Wide className="flex items-center gap-1 text-xs whitespace-nowrap tabular-nums @max-[300px]/legend:gap-0.5 @max-[375px]/legend:tracking-tight @max-[340px]/legend:tracking-tighter @[340px]/legend:gap-1.5 @[375px]/legend:gap-2 @[435px]/legend:gap-4">
         {items.map(({ label, short, value, total, color }, index) => (
           <span
             key={label}

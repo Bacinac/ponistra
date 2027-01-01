@@ -77,6 +77,18 @@ test('direct Docker consumers on a Linux server expand without guest links', () 
   expect(screen.getAllByText('—').length).toBeGreaterThan(0);
 });
 
+test('a long GPU name keeps capacity on the axis and compact readings distinguish idle from tiny loads', () => {
+  const model = 'NVIDIA GeForce RTX 3060';
+  const total = { gpu: 0, encode: 0.02, decode: 12.36, vram: 1048576, capacity: 12884901888 };
+  show(undefined, { ...card, model, total, observed: undefined, consumers: [] });
+  const heading = screen.getByRole('heading', { name: model + ' · Usage by consumer' });
+  expect(heading.textContent).toBe(model + ' · Usage by consumer');
+  expect(screen.getByText('12.9 GB')).toBeTruthy();
+  for (const title of ['GPU % · 0', 'Encode % · <0.1', 'Decode % · 12.4', 'GPU memory GB · <0.1']) {
+    expect(screen.getByTitle(title)).toBeTruthy();
+  }
+});
+
 test('each model has one combined history and one consumer chart, even when idle', () => {
   vi.stubGlobal(
     'ResizeObserver',
@@ -118,17 +130,17 @@ test('each model has one combined history and one consumer chart, even when idle
   }
   expect(screen.getAllByRole('link', { name: /Load and memory/ })).toHaveLength(2);
   expect(
-    screen.getByRole('link', { name: /Intel UHD Graphics 630 .*Private GPU memory ≥ 0.00 GB/ }),
+    screen.getByRole('link', { name: /Intel UHD Graphics 630 .*Private GPU memory ≥ 0 GB/ }),
   ).toBeTruthy();
   expect(
-    screen.getByRole('link', { name: /Intel Arc A380 .*Private GPU memory ≥ 3.00 GB/ }),
+    screen.getByRole('link', { name: /Intel Arc A380 .*Private GPU memory ≥ 3 GB/ }),
   ).toBeTruthy();
   expect(screen.queryByText(/0000:/)).toBeNull();
   expect(screen.queryByRole('table')).toBeNull();
   expect(screen.getAllByText('Mem. ≥')).toHaveLength(4);
   expect(screen.getAllByTitle('Private GPU memory ≥')).toHaveLength(4);
-  expect(screen.getAllByTitle('Private GPU memory ≥ GB · 0.00')).toHaveLength(1);
+  expect(screen.getAllByTitle('Private GPU memory ≥ GB · 0')).toHaveLength(1);
   expect(screen.getAllByTitle('Private GPU memory ≥ GB · —')).toHaveLength(2);
-  expect(screen.getAllByTitle('Compute % · 14.00')).toHaveLength(3);
-  expect(screen.getByTitle('Video % · 0.00')).toBeTruthy();
+  expect(screen.getAllByTitle('Compute % · 14')).toHaveLength(3);
+  expect(screen.getByTitle('Video % · 0')).toBeTruthy();
 });

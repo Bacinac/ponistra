@@ -2,7 +2,7 @@ import type { I18n } from '../i18n';
 import type { MessageKey } from '../i18n/hr';
 import type { GPUCard } from './contract';
 import { LEAST, type Point } from './points';
-import type { useFormats } from './words';
+import type { useChartFormats } from './words';
 
 export const engines = ['gpu', 'sm', 'compute', 'video', 'render', 'encode', 'decode'] as const;
 
@@ -14,8 +14,8 @@ const gpuLegend: Partial<Record<MessageKey, { color: number; short?: MessageKey 
   'machine.gpu.private': { color: 3, short: 'machine.gpu.privateShort' },
   'machine.gpu.gpu': { color: 4 },
   'machine.gpu.sm': { color: 5 },
-  'machine.gpu.encode': { color: 6 },
-  'machine.gpu.decode': { color: 7 },
+  'machine.gpu.encode': { color: 6, short: 'machine.gpu.encodeShort' },
+  'machine.gpu.decode': { color: 7, short: 'machine.gpu.decodeShort' },
 };
 
 export function seriesName(key: MessageKey, t: I18n['t']) {
@@ -48,7 +48,7 @@ interface GPUChart {
   capacity?: number;
 }
 
-export function gpuAxes(chart: GPUChart, format: ReturnType<typeof useFormats>) {
+export function gpuAxes(chart: GPUChart, format: ReturnType<typeof useChartFormats>) {
   const memory = { format: format.space, whole: chart.capacity, least: LEAST.space };
   if (!chart.load) return memory;
   return {

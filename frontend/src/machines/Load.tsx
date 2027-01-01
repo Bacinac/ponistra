@@ -5,7 +5,7 @@ import type { MessageKey } from '../i18n/hr';
 import { Legend, Plot, type PlotAxis } from './Chart';
 import { seriesName } from './gpuCharts';
 import { LEAST, type Point } from './points';
-import { useFormats } from './words';
+import { useChartFormats } from './words';
 import { Wide } from '../controls';
 
 /** The load of a server, a guest, a Docker host or a container: the same charts for each,
@@ -20,7 +20,7 @@ export function Load({
   memory?: number;
   to?: string;
 }) {
-  const format = useFormats();
+  const format = useChartFormats();
   const all = (of: keyof Omit<Point, 'at' | 'memory_used' | 'gpus'>) =>
     points.map((point) => point[of]);
   const uncached = points.at(-1)?.memory_used !== undefined;
@@ -78,6 +78,9 @@ export function Load({
   );
 }
 
+export const chartCard =
+  '@container/card ponistra-card p-4 @max-[380px]:px-2 @max-[310px]:px-1 @max-[430px]/card:[&_h2]:text-sm @max-[350px]/card:[&_h2]:text-xs @max-[315px]/card:[&_h2]:tracking-tighter';
+
 export function LoadTile({
   title,
   model,
@@ -111,10 +114,9 @@ export function LoadTile({
       total: single && whole !== undefined && whole !== 100 ? format(whole) : undefined,
     };
   });
-  const shape =
-    'ponistra-card p-4 @max-[380px]:px-2 ' + (model ? '' : 'w-5/6 shrink-0 snap-start @2xl:w-auto');
+  const shape = model ? chartCard : chartCard + ' w-5/6 shrink-0 snap-start @2xl:w-auto';
   const inside = (
-    <Headed heading={heading}>
+    <Headed heading={heading} singleLine>
       <Legend items={last} />
       <Plot
         title={heading}

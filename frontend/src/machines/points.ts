@@ -1,7 +1,7 @@
 import type { History } from './contract';
 
 /** The lowest top of a chart's axis in a fixed unit, whose marks would otherwise all read zero. */
-export const LEAST = { space: 1e8, rate: 1e5 };
+export const LEAST = { space: 2e8, rate: 2e5 };
 
 /** What something that runs takes at one time, `cpu` in percent of the whole it runs on. */
 export interface Point {

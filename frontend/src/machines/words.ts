@@ -5,6 +5,20 @@ import { KEEPS, olderKeep, useGuests } from './api';
 import type { Guest, GuestResources, Keep } from './contract';
 import { shown } from './names';
 
+export function useChartFormats() {
+  const { formatNumber } = useI18n();
+  const number = (value: number) =>
+    value > 0 && value < 0.1 ? '<' + formatNumber(0.1) : formatNumber(Math.round(value * 10) / 10);
+  const gb = (bytes: number) => number(bytes / 1e9);
+  return {
+    gb,
+    number,
+    percent: (value: number) => number(value) + ' %',
+    space: (bytes: number) => gb(bytes) + ' GB',
+    rate: (bytes: number) => number(bytes / 1e6) + ' MB/s',
+  };
+}
+
 export function useFormats() {
   const { formatNumber, formatAmount, formatTenths, formatDate, language } = useI18n();
   const space = (value: number) => formatSpace(value, formatAmount);

@@ -185,6 +185,8 @@ export const en: Record<MessageKey, string> = {
   'machine.gpu.sm': 'SM',
   'machine.gpu.encode': 'Encode',
   'machine.gpu.decode': 'Decode',
+  'machine.gpu.encodeShort': 'Enc.',
+  'machine.gpu.decodeShort': 'Dec.',
   'machine.gpu.consumer': 'Usage by consumer',
   'machine.gpu.compute': 'Compute',
   'machine.gpu.video': 'Video',

@@ -184,6 +184,8 @@ export const hr = {
   'machine.gpu.sm': 'SM',
   'machine.gpu.encode': 'Kodiranje',
   'machine.gpu.decode': 'Dekodiranje',
+  'machine.gpu.encodeShort': 'Kod.',
+  'machine.gpu.decodeShort': 'Dek.',
   'machine.gpu.consumer': 'Potrošači',
   'machine.gpu.compute': 'Izračun',
   'machine.gpu.video': 'Video',

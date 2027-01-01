@@ -20,7 +20,7 @@ import { Chart } from './Chart';
 import { Outdated } from './Resources';
 import { amount, Fact, Facts, Loaded, Meter, table } from './parts';
 import { LEAST } from './points';
-import { useFormats, useGuestWords } from './words';
+import { useChartFormats, useFormats, useGuestWords } from './words';
 
 /** The machine's load in full, opened from the charts of Overview. */
 export function Pressure() {
@@ -289,7 +289,7 @@ const CHARTS: {
 /** The machine's values, or one guest's, over a span chosen above the charts. */
 export function PressureHistory({ guest }: { guest?: string }) {
   const { t } = useI18n();
-  const format = useFormats();
+  const format = useChartFormats();
   const [span, setSpan] = useState<Span>('90m');
   const history = useHistory(span, guest);
   const names = gpuNames(history.data?.points ?? [], usePressure().data?.gpus);
@@ -297,11 +297,6 @@ export function PressureHistory({ guest }: { guest?: string }) {
   const machineCores = useMachine().data?.hardware.cpus;
   const guestCores = useGuests().data?.find((each) => each.name === guest)?.resources?.cpu.cores;
   const cores = guest ? guestCores : machineCores;
-  const units = {
-    percent: format.percent,
-    space: format.space,
-    rate: format.rate,
-  };
   return (
     <Headed
       heading={t('machine.pressure.history')}
@@ -341,7 +336,7 @@ export function PressureHistory({ guest }: { guest?: string }) {
                               : point.values[measure.key],
                         ),
                       }))}
-                    format={units[chart.unit]}
+                    format={format[chart.unit]}
                     least={LEAST[chart.unit as keyof typeof LEAST]}
                   />
                 ))}

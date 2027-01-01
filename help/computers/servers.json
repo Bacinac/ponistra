@@ -24,7 +24,7 @@
   ],
   "describes": {
     "frontend/src/watches/servers.tsx#Overview": "d663ce256d8d",
-    "frontend/src/machines/Graphics.tsx#GraphicsCard": "b14b59118c64",
+    "frontend/src/machines/Graphics.tsx#GraphicsCard": "59064b325b5a",
     "frontend/src/watches/servers.tsx#ServerView": "2ecb8cbf7054",
     "frontend/src/watches/servers.tsx#NewServer": "149adcea314b",
     "backend/apps/watches/report.py#read": "b1c2b023c646",

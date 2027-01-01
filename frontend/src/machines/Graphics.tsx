@@ -6,9 +6,9 @@ import { useI18n } from '../i18n';
 import { Legend } from './Chart';
 import type { GPUCard } from './contract';
 import { engines, gpuAxes, gpuCharts, gpuNames, seriesName } from './gpuCharts';
-import { LoadTile } from './Load';
+import { chartCard, LoadTile } from './Load';
 import { LEAST, type Point } from './points';
-import { useFormats } from './words';
+import { useChartFormats, useFormats } from './words';
 
 export function Graphics({
   points = [],
@@ -21,7 +21,7 @@ export function Graphics({
   guest?: string;
   to?: string;
 }) {
-  const format = useFormats();
+  const format = useChartFormats();
   const charts = gpuCharts(points);
   return Array.from(gpuNames(points, cards), ([pci, model]) => {
     const card = cards.find((item) => item.pci === pci);
@@ -63,8 +63,9 @@ export function GraphicsCard({
   model?: string;
   guest?: string;
 }) {
-  const { t, formatAmount, formatTime } = useI18n();
-  const format = useFormats();
+  const { t, formatTime } = useI18n();
+  const { date } = useFormats();
+  const format = useChartFormats();
   const [expanded, setExpanded] = useState<string[]>([]);
   const rows = card.consumers.filter((row) => guest === undefined || row.guest === guest);
   const groups: Group[] = [];
@@ -139,7 +140,10 @@ export function GraphicsCard({
   if (!columns.length) return null;
   const memory = columns.includes('vram');
   const percent = columns.some((key) => key !== 'vram');
-  const maxBytes = Math.max(LEAST.space, ...groups.map(({ values }) => values.vram ?? 0));
+  const maxBytes = Math.max(
+    card.total?.capacity ?? LEAST.space,
+    ...groups.map(({ values }) => values.vram ?? 0),
+  );
   const maxPercent = Math.max(
     100,
     ...groups.flatMap(({ values }) => engines.map((key) => values[key] ?? 0)),
@@ -150,25 +154,26 @@ export function GraphicsCard({
     value: key === 'vram' ? 'GB' : '%',
   }));
   const labels = legend.map(({ label, value }) => label + ' ' + value);
-  const heading =
-    model +
-    ' · ' +
-    t('machine.gpu.consumer') +
-    (card.total?.capacity ? ' · ' + format.space(card.total.capacity) : '');
+  const heading = model + ' · ' + t('machine.gpu.consumer');
   return (
-    <div className="@container/card ponistra-card p-4 @max-[380px]:px-2">
+    <div className={chartCard}>
       <Headed
+        singleLine
         heading={heading}
         action={
-          <time dateTime={card.at} title={format.date(card.at)} className="text-xs text-muted">
-            <span className="hidden @[480px]/card:inline">{format.date(card.at)}</span>
-            <span className="@[480px]/card:hidden">{formatTime(new Date(card.at))}</span>
+          <time
+            dateTime={card.at}
+            title={date(card.at)}
+            className="shrink-0 text-xs text-muted @max-[360px]/card:sr-only"
+          >
+            <span className="hidden @[540px]/card:inline">{date(card.at)}</span>
+            <span className="@[540px]/card:hidden">{formatTime(new Date(card.at))}</span>
           </time>
         }
       >
         <Legend items={legend} />
         <div className="flex items-start gap-2 text-xs tabular-nums">
-          {percent && <Axis top={maxPercent} format={format.wholePercent} />}
+          {percent && <Axis top={maxPercent} format={format.percent} />}
           <Wide className="flex min-w-0 flex-1 pt-12">
             {groups.map(({ id, label, values, summary }, group) => (
               <div
@@ -187,7 +192,7 @@ export function GraphicsCard({
                         ? '—'
                         : key === 'vram'
                           ? format.gb(value)
-                          : formatAmount(value);
+                          : format.number(value);
                     const description = labels[index] + ' · ' + text;
                     return (
                       <div

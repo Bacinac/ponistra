@@ -7,11 +7,13 @@ export function Headed({
   heading,
   icon: Icon,
   action,
+  singleLine,
   children,
 }: {
   heading: string;
   icon?: LucideIcon;
   action?: ReactNode;
+  singleLine?: boolean;
   children?: ReactNode;
 }) {
   return (
@@ -19,14 +21,22 @@ export function Headed({
       aria-label={heading}
       className={`flex flex-col gap-3 ${Icon ? 'ponistra-card p-5' : ''}`}
     >
-      <div className="flex min-h-9 flex-wrap items-center justify-between gap-2">
+      <div
+        className={`flex min-h-9 items-center justify-between gap-2 ${singleLine ? '' : 'flex-wrap'}`}
+      >
         <h2 className="ponistra-section flex min-w-0 items-center gap-3 text-base">
           {Icon && (
             <span className="ponistra-symbol">
               <Icon size={20} aria-hidden />
             </span>
           )}
-          {heading}
+          {singleLine ? (
+            <span className="truncate" title={heading}>
+              {heading}
+            </span>
+          ) : (
+            heading
+          )}
         </h2>
         {action}
       </div>
