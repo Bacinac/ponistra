@@ -1,8 +1,8 @@
 import { expect, test } from './fixtures';
 
-test.use({ administrator: true });
+test.use({ administrator: true, hasTouch: true });
 
-test('both GPU headings and their legends fit one row at dashboard and phone widths', async ({
+test('GPU charts keep one-line headings and legends and show bar readings on demand', async ({
   page,
 }) => {
   const id = 'abce8708-110d-4fac-ae5a-e2e436ac28a5';
@@ -41,6 +41,11 @@ test('both GPU headings and their legends fit one row at dashboard and phone wid
     [id + '/agent/v1/machine']: machine,
     [id + '/agent/v1/alerts']: [],
     [id + '/agent/v1/guests']: [],
+    [id + '/agent/v1/transfer/standby']: [],
+    [id + '/agent/v1/guest-resources']: {
+      cpu: { machine: 8, assigned: 0, guaranteed: 0, overcommitted: false },
+      memory: { machine: 32e9, guests: 30e9, assigned: 0, guaranteed: 0, overcommitted: false },
+    },
     [id + '/agent/v1/pressure']: {
       at,
       guests: [],
@@ -51,6 +56,9 @@ test('both GPU headings and their legends fit one row at dashboard and phone wid
       points: [{ at, values, gpus: { [pci]: total } }],
     },
   };
+  await page.route('**/api/containers/all?computer=' + id, (route) =>
+    route.fulfill({ json: { hosts: [] } }),
+  );
   await page.route('**/api/computers**', (route) => {
     const key = new URL(route.request().url()).pathname.replace(/^\/api\/computers\/?/, '');
     return key in data ? route.fulfill({ json: data[key] }) : route.fallback();
@@ -82,4 +90,16 @@ test('both GPU headings and their legends fit one row at dashboard and phone wid
       )
       .toBe(true);
   }
+  const bar = page.getByRole('img', { name: / · .*11[.,]00 GB$/ });
+  const reading = page.getByText(/ · .*11[.,]00 GB$/);
+  await expect(bar).toHaveText('');
+  await expect(reading).toHaveCount(0);
+  await bar.hover();
+  await expect(reading).toBeInViewport({ ratio: 1 });
+  await page.mouse.move(0, 0);
+  await expect(reading).toHaveCount(0);
+  await bar.tap();
+  await expect(reading).toBeInViewport({ ratio: 1 });
+  await headings.last().tap();
+  await expect(reading).toHaveCount(0);
 });

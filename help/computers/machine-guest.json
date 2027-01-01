@@ -7,7 +7,7 @@
   ],
   "quiet": [],
   "describes": {
-    "frontend/src/machines/Graphics.tsx#GraphicsCard": "59064b325b5a",
+    "frontend/src/machines/Graphics.tsx#GraphicsCard": "3ef29ef989e7",
     "frontend/src/machines/Guest.tsx#Guest": "ac6219d29239",
     "frontend/src/machines/Guest.tsx#GuestParts": "2bf12be75cc8",
     "frontend/src/machines/Guest.tsx#BUSY": "18e0858f2622",

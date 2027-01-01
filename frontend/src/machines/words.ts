@@ -12,8 +12,6 @@ export function useChartFormats() {
   const gb = (bytes: number) =>
     bytes > 0 && bytes < 1e7 ? '<' + formatAmount(0.01) : formatAmount(bytes / 1e9);
   return {
-    gb,
-    number,
     percent: (value: number) => number(value) + ' %',
     space: (bytes: number) => gb(bytes) + ' GB',
     rate: (bytes: number) => number(bytes / 1e6) + ' MB/s',

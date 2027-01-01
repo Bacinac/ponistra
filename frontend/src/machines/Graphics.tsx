@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react';
-import { TextLink, Wide } from '../controls';
+import { TextLink, Tip, Wide } from '../controls';
 import { CHART_COLORS, onScreen } from '../editor/colors';
 import { Headed, Unfold } from '../headed';
 import { useI18n } from '../i18n';
@@ -49,7 +49,8 @@ export function Graphics({
 
 interface Group {
   id: string;
-  label: ReactNode;
+  name: string;
+  label?: ReactNode;
   values: Record<string, number>;
   summary?: boolean;
 }
@@ -80,6 +81,7 @@ export function GraphicsCard({
     if (guest === undefined && row.guest) {
       groups.push({
         id,
+        name: row.guest,
         label: <TextLink to={`guests/${encodeURIComponent(row.guest)}`}>{row.guest}</TextLink>,
         values: row.values,
       });
@@ -97,24 +99,21 @@ export function GraphicsCard({
       setExpanded(open ? expanded.filter((key) => key !== id) : [...expanded, id]);
     groups.push({
       id,
+      name: title,
       label: children.length ? (
         <Unfold open={open} onToggle={toggle}>
           {title}
         </Unfold>
-      ) : (
-        title
-      ),
+      ) : undefined,
       values: row.values,
     });
     if (open)
       for (const item of children) {
+        const name = item.process + ' · ' + item.pid;
         groups.push({
           id: id + item.pid,
-          label: (
-            <span className="text-muted">
-              {item.process} · {item.pid}
-            </span>
-          ),
+          name,
+          label: <span className="text-muted">{name}</span>,
           values: item.values,
         });
       }
@@ -123,14 +122,14 @@ export function GraphicsCard({
     if (card.observed)
       groups.push({
         id: 'observed',
-        label: t('machine.gpu.observed'),
+        name: t('machine.gpu.observed'),
         values: card.observed,
         summary: true,
       });
     if (card.total)
       groups.push({
         id: 'total',
-        label: t('machine.gpu.total'),
+        name: t('machine.gpu.total'),
         values: card.total,
         summary: true,
       });
@@ -153,7 +152,6 @@ export function GraphicsCard({
     ...seriesName(key === 'vram' ? memoryLabel : `machine.gpu.${key}`, t),
     value: key === 'vram' ? 'GB' : '%',
   }));
-  const labels = legend.map(({ label, value }) => label + ' ' + value);
   const heading = model + ' · ' + t('machine.gpu.consumer');
   return (
     <div className={chartCard}>
@@ -174,15 +172,15 @@ export function GraphicsCard({
         <Legend items={legend} />
         <div className="flex items-start gap-2 text-xs tabular-nums">
           {percent && <Axis top={maxPercent} format={format.percent} />}
-          <Wide className="flex min-w-0 flex-1 pt-12">
-            {groups.map(({ id, label, values, summary }, group) => (
+          <Wide className="flex min-w-0 flex-1 pt-2">
+            {groups.map(({ id, name, label, values, summary }, group) => (
               <div
                 key={id}
                 className="flex flex-1 flex-col items-center gap-2"
                 style={{ minWidth: Math.max(84, columns.length * 16 + 8) }}
               >
                 <div
-                  className={`relative flex h-36 w-full items-end justify-center border-y border-line px-1 ${summary && !groups[group - 1]?.summary ? 'border-l' : ''}`}
+                  className={`relative flex h-45 w-full items-end justify-center border-y border-line px-1 ${summary && !groups[group - 1]?.summary ? 'border-l' : ''}`}
                 >
                   <div className="absolute inset-x-0 top-1/2 border-t border-line" />
                   {columns.map((key, index) => {
@@ -191,36 +189,30 @@ export function GraphicsCard({
                       value === undefined
                         ? '—'
                         : key === 'vram'
-                          ? format.gb(value)
-                          : format.number(value);
-                    const description = labels[index] + ' · ' + text;
+                          ? format.space(value)
+                          : format.percent(value);
                     return (
-                      <div
+                      <Tip
                         key={key}
-                        className="@container/bar relative flex h-full max-w-14 flex-1 items-end justify-center"
-                        title={description}
+                        className="relative h-full max-w-14 flex-1 justify-center"
+                        text={name + ' · ' + legend[index].label + ' ' + text}
                       >
-                        <div
-                          className="relative w-2/3 max-w-8 rounded-t-sm"
+                        <span
+                          className="w-2/3 max-w-8 self-end rounded-t-sm"
                           style={{
                             background: onScreen(CHART_COLORS[legend[index].color ?? index]),
                             height:
                               ((value ?? 0) / (key === 'vram' ? maxBytes : maxPercent)) * 100 + '%',
                           }}
-                        >
-                          <span className="absolute bottom-full left-1/2 mb-0.5 -translate-x-1/2 rotate-180 whitespace-nowrap [writing-mode:vertical-rl] @[44px]/bar:rotate-0 @[44px]/bar:[writing-mode:horizontal-tb]">
-                            <span className="sr-only">{labels[index]} </span>
-                            {text}
-                          </span>
-                        </div>
-                      </div>
+                        />
+                      </Tip>
                     );
                   })}
                 </div>
                 <div
                   className={`max-w-full px-1 text-center wrap-anywhere ${summary ? 'font-medium' : ''}`}
                 >
-                  {label}
+                  {label ?? name}
                 </div>
               </div>
             ))}
@@ -234,7 +226,7 @@ export function GraphicsCard({
 
 function Axis({ top, format }: { top: number; format: (value: number) => string }) {
   return (
-    <div className="mt-12 flex h-36 flex-col justify-between whitespace-nowrap text-muted">
+    <div className="mt-2 flex h-45 flex-col justify-between whitespace-nowrap text-muted">
       {[1, 0.5, 0].map((share) => (
         <span className="flex h-0 items-center" key={share}>
           {format(top * share)}

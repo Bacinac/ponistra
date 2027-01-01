@@ -28,6 +28,7 @@ import {
   type TextareaHTMLAttributes,
   type ThHTMLAttributes,
   Children,
+  useEffect,
   useState,
 } from 'react';
 import { createPortal } from 'react-dom';
@@ -617,21 +618,32 @@ export function CopyField({ value }: { value: string }) {
 /** The kit's one tooltip: the props that show it on an element under the pointer or the focus,
  * and the bubble to render beside it. A press hides it, so it never covers the menu it opens. */
 function useBubble(text: string) {
-  const [shown, setShown] = useState<{ x: number; y: number } | null>(null);
-  const show = (event: { currentTarget: Element }) => {
-    const box = event.currentTarget.getBoundingClientRect();
-    setShown({ x: box.left + box.width / 2, y: box.bottom });
+  const [shown, setShown] = useState<{ anchor: Element; box: DOMRect } | null>(null);
+  const show = ({ currentTarget: anchor }: { currentTarget: Element }) => {
+    setShown({ anchor, box: anchor.getBoundingClientRect() });
   };
   const hide = () => setShown(null);
+  useEffect(() => {
+    if (!shown) return;
+    const moved = () => {
+      const { top, left } = shown.anchor.getBoundingClientRect();
+      if (top !== shown.box.top || left !== shown.box.left) hide();
+    };
+    window.addEventListener('scroll', moved, true);
+    return () => window.removeEventListener('scroll', moved, true);
+  }, [shown]);
+  const box = shown?.box;
   const bubble =
-    shown &&
+    box &&
     createPortal(
       <span
         aria-hidden
-        className="pointer-events-none fixed z-50 w-max max-w-72 -translate-x-1/2 rounded-md bg-ink px-2 py-1 text-xs text-surface shadow-lg"
+        className="pointer-events-none fixed z-50 w-max max-w-72 -translate-x-1/2 rounded-md bg-ink px-2 py-1 text-xs wrap-anywhere text-surface shadow-lg"
         style={{
-          top: shown.y + 6,
-          left: Math.min(Math.max(shown.x, 152), window.innerWidth - 152),
+          ...(window.innerHeight - box.bottom < 64 && box.top > 64
+            ? { bottom: window.innerHeight - box.top + 6 }
+            : { top: box.bottom + 6 }),
+          left: Math.min(Math.max(box.left + box.width / 2, 152), window.innerWidth - 152),
         }}
       >
         {text}

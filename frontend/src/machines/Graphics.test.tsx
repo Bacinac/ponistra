@@ -74,7 +74,25 @@ test('direct Docker consumers on a Linux server expand without guest links', () 
   expect(screen.queryByRole('link')).toBeNull();
   fireEvent.click(screen.getByRole('button', { name: local.name }));
   expect(screen.getByText('llama-server · 13')).toBeTruthy();
-  expect(screen.getAllByText('—').length).toBeGreaterThan(0);
+  expect(screen.getByRole('img', { name: 'llama-server · 13 · GPU —' })).toBeTruthy();
+});
+
+test('a bar gives its consumer and reading only on demand, even at zero', () => {
+  show();
+  const reading = 'baba · Compute 14 %';
+  const bar = screen.getByRole('img', { name: reading });
+  expect(bar.textContent).toBe('');
+  expect(screen.queryByText(reading)).toBeNull();
+  fireEvent.pointerOver(bar);
+  expect(screen.getByText(reading)).toBeTruthy();
+  fireEvent.pointerOut(bar);
+  expect(screen.queryByText(reading)).toBeNull();
+  const idle = 'baba · Render 0 %';
+  const target = screen.getByRole('img', { name: idle });
+  fireEvent.focus(target);
+  expect(screen.getByText(idle)).toBeTruthy();
+  fireEvent.blur(target);
+  expect(screen.queryByText(idle)).toBeNull();
 });
 
 test('a long GPU name keeps capacity on the axis and compact readings distinguish idle from tiny loads', () => {
@@ -84,13 +102,8 @@ test('a long GPU name keeps capacity on the axis and compact readings distinguis
   const heading = screen.getByRole('heading', { name: model + ' · Usage by consumer' });
   expect(heading.textContent).toBe(model + ' · Usage by consumer');
   expect(screen.getByText('12.88 GB')).toBeTruthy();
-  for (const title of [
-    'GPU % · 0',
-    'Encode % · <0.1',
-    'Decode % · 12.4',
-    'GPU memory GB · <0.01',
-  ]) {
-    expect(screen.getByTitle(title)).toBeTruthy();
+  for (const reading of ['GPU 0 %', 'Encode <0.1 %', 'Decode 12.4 %', 'GPU memory <0.01 GB']) {
+    expect(screen.getByRole('img', { name: 'Whole card · ' + reading })).toBeTruthy();
   }
 });
 
@@ -144,8 +157,8 @@ test('each model has one combined history and one consumer chart, even when idle
   expect(screen.queryByRole('table')).toBeNull();
   expect(screen.getAllByText('Mem. ≥')).toHaveLength(4);
   expect(screen.getAllByTitle('Private GPU memory ≥')).toHaveLength(4);
-  expect(screen.getAllByTitle('Private GPU memory ≥ GB · 0.00')).toHaveLength(1);
-  expect(screen.getAllByTitle('Private GPU memory ≥ GB · —')).toHaveLength(2);
-  expect(screen.getAllByTitle('Compute % · 14')).toHaveLength(3);
-  expect(screen.getByTitle('Video % · 0')).toBeTruthy();
+  expect(screen.getAllByRole('img', { name: /Private GPU memory ≥ 0\.00 GB$/ })).toHaveLength(1);
+  expect(screen.getAllByRole('img', { name: /Private GPU memory ≥ —$/ })).toHaveLength(2);
+  expect(screen.getAllByRole('img', { name: /Compute 14 %$/ })).toHaveLength(3);
+  expect(screen.getByRole('img', { name: 'Whole card · Video 0 %' })).toBeTruthy();
 });
