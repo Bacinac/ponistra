@@ -160,17 +160,19 @@ export function SignIn({ guest }: { guest?: boolean }) {
                 onChange={(event) => setAccount(event.target.value)}
               />
             </label>
-            <label className="flex flex-col gap-1 text-sm">
-              {t('auth.password')}
-              <Input
-                type="password"
-                autoComplete="current-password"
-                required
-                value={password}
-                disabled={code !== null}
-                onChange={(event) => setPassword(event.target.value)}
-              />
-            </label>
+            {!passkey && (
+              <label className="flex flex-col gap-1 text-sm">
+                {t('auth.password')}
+                <Input
+                  type="password"
+                  autoComplete="current-password"
+                  required
+                  value={password}
+                  disabled={code !== null}
+                  onChange={(event) => setPassword(event.target.value)}
+                />
+              </label>
+            )}
             {passkey && (
               <div className="flex flex-col items-center gap-2 text-sm">
                 <Qr text={passkey.url} label={t('machine.signIn.ponistra')} />

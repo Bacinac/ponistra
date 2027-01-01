@@ -6,6 +6,7 @@
 @source '../Brand.tsx';
 @source '../headed.tsx';
 @source '../controls.tsx';
+@source '../qr.tsx';
 @source '../dialogs.tsx';
 @source '../machines/parts.tsx';
 @source '../styles.ts';

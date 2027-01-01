@@ -18,7 +18,7 @@
     "frontend/src/seat/Seat.tsx#Seat": "e60e8d19018b",
     "frontend/src/seatApproval.tsx#SeatApprovalPage": "43fc7c0e5942",
     "backend/apps/computers/approval.py#confirm": "5e48ff105cf7",
-    "frontend/src/seat/person.tsx#SignIn": "9b8ada389dc0",
+    "frontend/src/seat/person.tsx#SignIn": "e449ce1b4dc3",
     "frontend/src/seat/person.tsx#PersonPage": "dc807e0fcbc1",
     "frontend/src/seat/failure.ts#failure": "aab847e5aca6",
     "frontend/src/seat/rows.tsx#Unread": "11c2d46981da",
