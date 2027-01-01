@@ -2,8 +2,15 @@ import { useLayoutEffect, useRef, useState, type PointerEvent } from 'react';
 import { CHART_COLORS, onScreen } from '../editor/colors';
 import { useI18n } from '../i18n';
 
-interface Series {
+interface LegendItem {
   label: string;
+  color?: number;
+  short?: string;
+  value?: string;
+  total?: string;
+}
+
+interface Series extends LegendItem {
   right?: boolean;
   /** One value per time, `null` where nobody measured it: the line breaks there. */
   values: (number | null)[];
@@ -45,9 +52,43 @@ export function Swatch({ index }: { index: number }) {
   return (
     <span
       aria-hidden
-      className="inline-block h-0.5 w-3 shrink-0 rounded-full"
+      className="inline-block size-2 shrink-0 rounded-full @max-[375px]/legend:size-1.5"
       style={{ background: onScreen(CHART_COLORS[index]) }}
     />
+  );
+}
+
+export function Legend({ items }: { items: LegendItem[] }) {
+  return (
+    <div className="@container/legend min-w-0">
+      <div className="flex items-center gap-1.5 overflow-x-auto text-xs whitespace-nowrap tabular-nums @max-[375px]/legend:text-[11px] @max-[340px]/legend:tracking-tight @[375px]/legend:gap-2 @[435px]/legend:gap-4">
+        {items.map(({ label, short, value, total, color }, index) => (
+          <span
+            key={label}
+            title={label || undefined}
+            className="flex shrink-0 items-center gap-0.5 @[375px]/legend:gap-1"
+          >
+            <Swatch index={color ?? index} />
+            {label && (
+              <span className="text-muted">
+                {short ? (
+                  <>
+                    <span className="sr-only @[540px]/legend:not-sr-only">{label}</span>
+                    <span aria-hidden className="@[540px]/legend:hidden">
+                      {short}
+                    </span>
+                  </>
+                ) : (
+                  label
+                )}
+              </span>
+            )}
+            {value && <span className="font-medium">{value}</span>}
+            {total && <span className="text-muted">/ {total}</span>}
+          </span>
+        ))}
+      </div>
+    </div>
   );
 }
 
@@ -175,7 +216,7 @@ export function Plot({
                 strokeWidth={2}
                 strokeLinejoin="round"
                 strokeLinecap="round"
-                style={{ stroke: onScreen(CHART_COLORS[index]) }}
+                style={{ stroke: onScreen(CHART_COLORS[each.color ?? index]) }}
                 // A lone point is drawn twice, so that its round cap shows it.
                 points={(values.length > 1 ? values : [values[0], values[0]])
                   .map(
@@ -207,7 +248,7 @@ export function Plot({
                       r={4}
                       strokeWidth={2}
                       className="stroke-raised"
-                      style={{ fill: onScreen(CHART_COLORS[index]) }}
+                      style={{ fill: onScreen(CHART_COLORS[each.color ?? index]) }}
                     />
                   )
                 );
@@ -225,11 +266,7 @@ export function Plot({
           <div className="text-muted">{when(times[hover])}</div>
           {series.map((each, index) => (
             <div key={each.label} className="flex items-center gap-1.5 tabular-nums">
-              <span
-                aria-hidden
-                className="inline-block size-2 rounded-full"
-                style={{ background: onScreen(CHART_COLORS[index]) }}
-              />
+              <Swatch index={each.color ?? index} />
               {series.length > 1 && <span className="text-muted">{each.label}</span>}
               <span>
                 {each.values[hover] == null
@@ -262,15 +299,9 @@ export function Chart({
   const { t } = useI18n();
   return (
     <figure className="flex min-w-0 flex-col gap-1">
-      <figcaption className="flex flex-wrap items-center gap-x-4 gap-y-1">
+      <figcaption className="flex flex-col gap-2">
         <span className="text-sm font-medium">{title}</span>
-        {series.length > 1 &&
-          series.map((each, index) => (
-            <span key={each.label} className="flex items-center gap-1.5 text-xs text-muted">
-              <Swatch index={index} />
-              {each.label}
-            </span>
-          ))}
+        {series.length > 1 && <Legend items={series} />}
       </figcaption>
       <Plot
         title={title}

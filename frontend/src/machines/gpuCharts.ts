@@ -1,9 +1,27 @@
+import type { I18n } from '../i18n';
 import type { MessageKey } from '../i18n/hr';
 import type { GPUCard } from './contract';
 import { LEAST, type Point } from './points';
 import type { useFormats } from './words';
 
 export const engines = ['gpu', 'sm', 'compute', 'video', 'render', 'encode', 'decode'] as const;
+
+const gpuLegend: Partial<Record<MessageKey, { color: number; short?: MessageKey }>> = {
+  'machine.gpu.compute': { color: 0, short: 'machine.gpu.computeShort' },
+  'machine.gpu.video': { color: 1 },
+  'machine.gpu.render': { color: 2, short: 'machine.gpu.renderShort' },
+  'machine.gpu.memory': { color: 3, short: 'machine.gpu.memoryShort' },
+  'machine.gpu.private': { color: 3, short: 'machine.gpu.privateShort' },
+  'machine.gpu.gpu': { color: 4 },
+  'machine.gpu.sm': { color: 5 },
+  'machine.gpu.encode': { color: 6 },
+  'machine.gpu.decode': { color: 7 },
+};
+
+export function seriesName(key: MessageKey, t: I18n['t']) {
+  const item = gpuLegend[key];
+  return { label: t(key), short: item?.short && t(item.short), color: item?.color };
+}
 
 export function gpuNames(points: Pick<Point, 'gpus'>[], cards: GPUCard[] = []) {
   const slots = new Set(points.flatMap((point) => Object.keys(point.gpus ?? {})));

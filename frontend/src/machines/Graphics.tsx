@@ -3,9 +3,9 @@ import { TextLink, Wide } from '../controls';
 import { CHART_COLORS, onScreen } from '../editor/colors';
 import { Headed, Unfold } from '../headed';
 import { useI18n } from '../i18n';
-import { Swatch } from './Chart';
+import { Legend } from './Chart';
 import type { GPUCard } from './contract';
-import { engines, gpuAxes, gpuCharts, gpuNames } from './gpuCharts';
+import { engines, gpuAxes, gpuCharts, gpuNames, seriesName } from './gpuCharts';
 import { LoadTile } from './Load';
 import { LEAST, type Point } from './points';
 import { useFormats } from './words';
@@ -63,7 +63,7 @@ export function GraphicsCard({
   model?: string;
   guest?: string;
 }) {
-  const { t, formatAmount } = useI18n();
+  const { t, formatAmount, formatTime } = useI18n();
   const format = useFormats();
   const [expanded, setExpanded] = useState<string[]>([]);
   const rows = card.consumers.filter((row) => guest === undefined || row.guest === guest);
@@ -144,30 +144,29 @@ export function GraphicsCard({
     100,
     ...groups.flatMap(({ values }) => engines.map((key) => values[key] ?? 0)),
   );
-  const labels = columns.map((key) =>
-    key === 'vram'
-      ? t(card.observed !== undefined ? 'machine.gpu.private' : 'machine.gpu.memory') + ' GB'
-      : t(`machine.gpu.${key}`) + ' %',
-  );
+  const memoryLabel = card.observed !== undefined ? 'machine.gpu.private' : 'machine.gpu.memory';
+  const legend = columns.map((key) => ({
+    ...seriesName(key === 'vram' ? memoryLabel : `machine.gpu.${key}`, t),
+    value: key === 'vram' ? 'GB' : '%',
+  }));
+  const labels = legend.map(({ label, value }) => label + ' ' + value);
   const heading =
     model +
     ' · ' +
     t('machine.gpu.consumer') +
     (card.total?.capacity ? ' · ' + format.space(card.total.capacity) : '');
   return (
-    <div className="ponistra-card min-w-0 p-4">
+    <div className="@container/card ponistra-card p-4 @max-[380px]:px-2">
       <Headed
         heading={heading}
-        action={<span className="text-xs text-muted">{format.date(card.at)}</span>}
+        action={
+          <time dateTime={card.at} title={format.date(card.at)} className="text-xs text-muted">
+            <span className="hidden @[480px]/card:inline">{format.date(card.at)}</span>
+            <span className="@[480px]/card:hidden">{formatTime(new Date(card.at))}</span>
+          </time>
+        }
       >
-        <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted">
-          {labels.map((label, index) => (
-            <span className="flex items-center gap-1.5" key={label}>
-              <Swatch index={index} />
-              {label}
-            </span>
-          ))}
-        </div>
+        <Legend items={legend} />
         <div className="flex items-start gap-2 text-xs tabular-nums">
           {percent && <Axis top={maxPercent} format={format.wholePercent} />}
           <Wide className="flex min-w-0 flex-1 pt-12">
@@ -199,7 +198,7 @@ export function GraphicsCard({
                         <div
                           className="relative w-2/3 max-w-8 rounded-t-sm"
                           style={{
-                            background: onScreen(CHART_COLORS[index]),
+                            background: onScreen(CHART_COLORS[legend[index].color ?? index]),
                             height:
                               ((value ?? 0) / (key === 'vram' ? maxBytes : maxPercent)) * 100 + '%',
                           }}

@@ -125,6 +125,8 @@ test('each model has one combined history and one consumer chart, even when idle
   ).toBeTruthy();
   expect(screen.queryByText(/0000:/)).toBeNull();
   expect(screen.queryByRole('table')).toBeNull();
+  expect(screen.getAllByText('Mem. ≥')).toHaveLength(4);
+  expect(screen.getAllByTitle('Private GPU memory ≥')).toHaveLength(4);
   expect(screen.getAllByTitle('Private GPU memory ≥ GB · 0.00')).toHaveLength(1);
   expect(screen.getAllByTitle('Private GPU memory ≥ GB · —')).toHaveLength(2);
   expect(screen.getAllByTitle('Compute % · 14.00')).toHaveLength(3);

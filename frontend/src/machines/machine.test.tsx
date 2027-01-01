@@ -2911,8 +2911,8 @@ test("a guest's load draws its memory without the cache against its cap, with a 
 test("a guest's load whose last minute was not measured says so instead of zero", async () => {
   stub(guestLoad([{ memory_used: 1e9 }, { memory_used: 0 }]));
   open('/guests/web');
-  const title = await screen.findByText('Memory without cache', { selector: 'span' });
-  expect(title.parentElement!.textContent).toBe('Memory without cache—/ 2.00 GB');
+  const tile = await screen.findByRole('region', { name: 'Memory without cache' });
+  expect(tile.textContent).toBe('Memory without cache—/ 2.00 GB');
 });
 
 test("an older agent's guest keeps its memory with the cache in the load, beside the word to update", async () => {

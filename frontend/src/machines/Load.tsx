@@ -2,7 +2,8 @@ import { Link } from 'react-router';
 import { Headed } from '../headed';
 import { useI18n } from '../i18n';
 import type { MessageKey } from '../i18n/hr';
-import { Plot, Swatch, type PlotAxis } from './Chart';
+import { Legend, Plot, type PlotAxis } from './Chart';
+import { seriesName } from './gpuCharts';
 import { LEAST, type Point } from './points';
 import { useFormats } from './words';
 import { Wide } from '../controls';
@@ -97,59 +98,35 @@ export function LoadTile({
 }) {
   const { t } = useI18n();
   const heading = model ? model + ' · ' + t(title) : t(title);
-  const named = series.map((each) => ({ ...each, label: t(each.label) }));
-  const last = named.map(({ label, values, right: secondary }) => {
+  const named = series.map((each) => ({ ...each, ...seriesName(each.label, t) }));
+  const single = named.length === 1;
+  const last = named.map(({ label, short, color, values, right: secondary }) => {
     const value = values.at(-1);
     const print = secondary && right ? right.format : format;
-    return { label, value: value == null ? '—' : print(value) };
+    return {
+      label: single && !model ? '' : label,
+      short,
+      color,
+      value: value == null ? '—' : print(value),
+      total: single && whole !== undefined && whole !== 100 ? format(whole) : undefined,
+    };
   });
-  const single = last.length === 1;
   const shape =
-    'flex min-w-0 flex-col gap-2 ponistra-card p-4 ' +
-    (model ? '' : 'w-5/6 shrink-0 snap-start @2xl:w-auto');
-  const legend = (
-    <span className="flex flex-wrap gap-x-3 text-sm">
-      {last.map(({ label, value }, index) => (
-        <span key={label} className="flex items-center gap-1.5 tabular-nums">
-          {!single && (
-            <>
-              <Swatch index={index} />
-              <span className="text-xs text-muted">{label}</span>
-            </>
-          )}
-          {value}
-          {single && whole !== undefined && whole !== 100 && (
-            <span className="text-xs text-muted">/ {format(whole)}</span>
-          )}
-        </span>
-      ))}
-    </span>
-  );
-  const plot = (
-    <Plot
-      title={heading}
-      times={points.map((point) => new Date(point.at))}
-      series={named}
-      format={format}
-      height={model ? 210 : 110}
-      right={right}
-      whole={whole}
-      least={least}
-    />
-  );
-  const inside = model ? (
+    'ponistra-card p-4 @max-[380px]:px-2 ' + (model ? '' : 'w-5/6 shrink-0 snap-start @2xl:w-auto');
+  const inside = (
     <Headed heading={heading}>
-      {legend}
-      {plot}
+      <Legend items={last} />
+      <Plot
+        title={heading}
+        times={points.map((point) => new Date(point.at))}
+        series={named}
+        format={format}
+        height={model ? 210 : 110}
+        right={right}
+        whole={whole}
+        least={least}
+      />
     </Headed>
-  ) : (
-    <>
-      <span className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-sm @6xl:flex-col @6xl:items-start">
-        <span className="ponistra-section">{heading}</span>
-        {legend}
-      </span>
-      {plot}
-    </>
   );
   if (!to) return <div className={shape}>{inside}</div>;
   return (
@@ -157,7 +134,7 @@ export function LoadTile({
       to={to}
       aria-label={[
         heading,
-        ...last.map(({ label, value }) => (single ? value : `${label} ${value}`)),
+        ...last.map(({ label, value }) => (label ? `${label} ${value}` : value)),
       ].join(' · ')}
       className={`${shape} hover:border-accent`}
     >
