@@ -2866,9 +2866,9 @@ test('guest GPU tiles open the same series in pressure history', async () => {
   const chart = await screen.findByRole('img', gpu);
   expect(lines(chart)).toEqual([2, 2, 2, 2]);
   expect(chart.textContent).toContain('100 %');
-  expect(chart.textContent).toContain('1.3 GB');
+  expect(chart.textContent).toContain('1.34 GB');
   expect(
-    screen.getByRole('link', { name: /Intel Arc A380 · Load and memory .*GPU memory 1\.3 GB/ }),
+    screen.getByRole('link', { name: /Intel Arc A380 · Load and memory .*GPU memory 1\.34 GB/ }),
   ).toBeTruthy();
   await user.click(chart);
   await waitFor(() => expect(screen.getAllByRole('img', gpu)).toHaveLength(2));
@@ -2898,9 +2898,9 @@ test("a guest's load draws its memory without the cache against its cap, with a 
   // Two points joined, then one alone, drawn as a dot.
   expect(lines(chart)).toEqual([2, 2]);
   expect(chart.querySelectorAll('polyline')[1].getAttribute('points')).toMatch(/^(\S+) \1$/);
-  expect(chart.textContent).toContain('2 GB');
+  expect(chart.textContent).toContain('2.00 GB');
   expect(chart.closest('.ponistra-card')!.textContent).toContain(
-    'Memory without cache1.2 GB/ 2 GB',
+    'Memory without cache1.20 GB/ 2.00 GB',
   );
   fireEvent.pointerMove(chart, { clientX: 0 });
   expect(screen.getByRole('status').textContent).toContain('—');
@@ -2912,7 +2912,7 @@ test("a guest's load whose last minute was not measured says so instead of zero"
   stub(guestLoad([{ memory_used: 1e9 }, { memory_used: 0 }]));
   open('/guests/web');
   const tile = await screen.findByRole('region', { name: 'Memory without cache' });
-  expect(tile.textContent).toBe('Memory without cache—/ 2 GB');
+  expect(tile.textContent).toBe('Memory without cache—/ 2.00 GB');
 });
 
 test("an older agent's guest keeps its memory with the cache in the load, beside the word to update", async () => {
@@ -2921,7 +2921,7 @@ test("an older agent's guest keeps its memory with the cache in the load, beside
   open('/guests/web');
   const chart = await screen.findByRole('img', { name: 'Memory' });
   expect(lines(chart)).toEqual([3]);
-  expect(chart.closest('.ponistra-card')!.textContent).toContain('Memory8 GB/ 2 GB');
+  expect(chart.closest('.ponistra-card')!.textContent).toContain('Memory8.00 GB/ 2.00 GB');
   expect((await screen.findAllByRole('alert')).map((alert) => alert.textContent)).toContain(
     'Update Ponistra OS on this computer to see the memory without the file cache.',
   );

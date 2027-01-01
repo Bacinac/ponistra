@@ -6,10 +6,11 @@ import type { Guest, GuestResources, Keep } from './contract';
 import { shown } from './names';
 
 export function useChartFormats() {
-  const { formatNumber } = useI18n();
+  const { formatAmount, formatNumber } = useI18n();
   const number = (value: number) =>
     value > 0 && value < 0.1 ? '<' + formatNumber(0.1) : formatNumber(Math.round(value * 10) / 10);
-  const gb = (bytes: number) => number(bytes / 1e9);
+  const gb = (bytes: number) =>
+    bytes > 0 && bytes < 1e7 ? '<' + formatAmount(0.01) : formatAmount(bytes / 1e9);
   return {
     gb,
     number,

@@ -58,8 +58,10 @@ test('both GPU headings and their legends fit one row at dashboard and phone wid
   await page.goto('/computers/' + id);
   const headings = page.getByRole('heading', { name: new RegExp(model) });
   await expect(headings).toHaveCount(2);
+  await expect(headings.filter({ hasText: 'GB' })).toHaveCount(0);
+  await expect(page.getByText(/^11[.,]00 GB$/)).toBeVisible();
   await page.evaluate(() => document.fonts.ready);
-  for (const width of [1366, 390, 320]) {
+  for (const width of [1568, 1366, 390, 320]) {
     await page.setViewportSize({ width, height: 900 });
     await expect
       .poll(() =>

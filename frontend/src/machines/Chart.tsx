@@ -67,7 +67,7 @@ export function Legend({ items }: { items: LegendItem[] }) {
           <span
             key={label}
             title={label || undefined}
-            className="flex shrink-0 items-center gap-0.5 @[375px]/legend:gap-1"
+            className="flex shrink-0 items-center gap-0.5 @max-[300px]/legend:gap-0.25 @[375px]/legend:gap-1"
           >
             <Swatch index={color ?? index} />
             {label && (
@@ -84,7 +84,11 @@ export function Legend({ items }: { items: LegendItem[] }) {
                 )}
               </span>
             )}
-            {value && <span className="font-medium">{value}</span>}
+            {value && (
+              <span className="font-medium @max-[300px]/legend:[word-spacing:-0.15em]">
+                {value}
+              </span>
+            )}
             {total && <span className="text-muted">/ {total}</span>}
           </span>
         ))}
