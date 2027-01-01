@@ -1,6 +1,7 @@
 from datetime import date
 
 import pytest
+from django.utils import timezone
 
 from apps.calendar import ical, recurrence
 from apps.calendar.models import Closure, Event
@@ -186,7 +187,8 @@ def test_an_icalendar_gives_the_days_its_events_take():
         ical.closed("BEGIN:VCALENDAR\nnonsense", date(2026, 10, 28))
 
 
-def test_the_administrator_reads_a_file_and_takes_the_days_not_yet_kept(administrator):
+def test_the_administrator_reads_a_file_and_takes_the_days_not_yet_kept(administrator, monkeypatch):
+    monkeypatch.setattr(timezone, "localdate", lambda: date(2026, 10, 28))
     Closure.objects.create(
         first=date(2026, 8, 3), last=date(2026, 8, 14), name="Kolektivni godišnji"
     )

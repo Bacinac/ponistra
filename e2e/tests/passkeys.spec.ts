@@ -17,6 +17,15 @@ async function device(context: BrowserContext, page: Page) {
   return { cdp, authenticatorId };
 }
 
+async function buttonSignIn(context: BrowserContext) {
+  const page = await context.newPage();
+  // The virtual authenticator can accept autofill before the sign-in button is pressed.
+  await page.addInitScript(() => {
+    PublicKeyCredential.isConditionalMediationAvailable = async () => false;
+  });
+  return page;
+}
+
 test('a passkey added in the settings signs in where nobody is, without an email', async ({
   page,
   browser,
@@ -43,7 +52,7 @@ test('a passkey added in the settings signs in where nobody is, without an email
     authenticatorId: here.authenticatorId,
   });
   const elsewhere = await browser.newContext({ baseURL, locale: 'hr-HR' });
-  const signing = await elsewhere.newPage();
+  const signing = await buttonSignIn(elsewhere);
   const there = await device(elsewhere, signing);
   await there.cdp.send('WebAuthn.addCredential', {
     authenticatorId: there.authenticatorId,
@@ -89,7 +98,7 @@ test('the sign-in method chosen in the settings leads the sign-in page, the othe
     authenticatorId: here.authenticatorId,
   });
   const elsewhere = await browser.newContext({ baseURL });
-  const signing = await elsewhere.newPage();
+  const signing = await buttonSignIn(elsewhere);
   const there = await device(elsewhere, signing);
   await there.cdp.send('WebAuthn.addCredential', {
     authenticatorId: there.authenticatorId,
