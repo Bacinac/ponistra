@@ -12,6 +12,7 @@ from apps.calendar import views as calendar
 from apps.chat import views as chat
 from apps.collecting import views as collecting
 from apps.comments import views as comments
+from apps.computers import approval as seat_approval
 from apps.computers import cloud as computer_cloud
 from apps.computers import help as computer_help
 from apps.computers import install as computer_install
@@ -371,6 +372,8 @@ urlpatterns = [
     path("api/computers/self/sign-in", computer_machine.sign_in),
     path("api/computers/self/seat/verify", computer_persons.verify),
     path("api/computers/seat/session", computer_persons.session),
+    path("api/computers/seat/approve/<slug:reference>", seat_approval.confirm),
+    path("api/computers/seat/approve/<slug:reference>/options", seat_approval.options),
     path("api/computers/seat/pin", computer_persons.pin),
     path("api/computers/<uuid:pk>", computers.computer),
     path("api/computers/<uuid:pk>/take", computers.taken_over),

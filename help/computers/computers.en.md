@@ -98,7 +98,7 @@ The list and the state are read again as soon as they change, without reloading 
 - {t:computers.error.watch_address} {t:computers.error.watch_no_address}
 - {t:computers.error.not_server} Only a server watches.
 - {t:computers.error.not_workstation} Only a workstation has users and a taskbar.
-- A workstation's screen takes no passkey: someone whose sign-in needs a passkey, or whose only second factor is one, does not sign in there.
+- A workstation requires an account that can sign in with a password. A passkey can confirm the second step on another device.
 - Only an administrator makes the office's list.
 
 ## Related

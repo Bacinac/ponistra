@@ -3479,6 +3479,9 @@ export const en: Record<MessageKey, string> = {
   'error.no_passkey': 'This account has no passkey.',
   'authenticator.title': 'Authenticator app',
   'authenticator.code': 'Code from the authenticator app',
+  'seat.approved': 'Sign-in approved. Select Sign in on the workstation.',
+  'seat.pending': 'Waiting for passkey confirmation.',
+  'error.seat_expired': 'This sign-in request has expired. Start again on the workstation.',
   'authenticator.invalid': 'The code is not correct.',
   'authenticator.dueTitle': 'Add a second sign-in step',
   'authenticator.due':

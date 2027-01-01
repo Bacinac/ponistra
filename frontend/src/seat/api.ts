@@ -1,3 +1,9 @@
+export interface SeatPasskey {
+  url: string;
+  secret: string;
+  otp: boolean;
+}
+
 /** An answer of the seat's agent other than success: its status and the reason it wrote, and
  * whether a right password still waits for its second factor. */
 export class SeatError extends Error {
@@ -5,6 +11,8 @@ export class SeatError extends Error {
     readonly status: number,
     readonly reason: string,
     readonly secondFactor = false,
+    readonly passkey?: SeatPasskey,
+    readonly approvalStatus?: 'expired' | 'pending',
   ) {
     super(reason || `HTTP ${status}`);
   }
@@ -18,6 +26,8 @@ async function answered(path: string, init?: RequestInit): Promise<Response> {
     response.status,
     typeof body?.error === 'string' ? body.error : '',
     body?.second_factor === true,
+    body?.passkey && { url: body.passkey.url, secret: body.passkey.secret, otp: body.otp === true },
+    body?.approval_status,
   );
 }
 

@@ -22,9 +22,9 @@ from apps.users import factors, sessions
 from apps.users.models import User, policy
 from apps.workspace.views import owns
 
-from . import link, seat
+from . import approval, link, seat
 from .machine import Refusal, _given, answering
-from .models import Computer, Person, SeatCode
+from .models import Computer, Person, SeatApproval, SeatCode
 
 CODE_FOR = timedelta(minutes=2)
 LONGEST = 1024
@@ -53,26 +53,39 @@ def verify(request, computer: Computer):
     account = _text(given, "account").strip().lower()
     password = _text(given, "password")
     sign_in = given.get("sign_in") is True
-    person = User.objects.filter(
-        pk__in=Person.objects.filter(computer=computer).values("user"),
-        email__iexact=account,
-        is_active=True,
-    ).first()
-    if person is None or not seat.workstation(computer):
+    assignment = (
+        Person.objects.select_related("user")
+        .filter(computer=computer, user__email__iexact=account, user__is_active=True)
+        .first()
+    )
+    if assignment is None or not seat.workstation(computer):
         raise Refusal(404, "not_a_person")
+    person = assignment.user
     if authenticate(request, email=person.email, password=password) != person or (
         policy().holds(person) and person.passkeys.exists()
     ):
         return JsonResponse({"verified": False})
     second_factor = factors.offered_to(person)
-    if sign_in and second_factor:
-        otp = given.get("otp")
-        if not otp:
-            return JsonResponse({"verified": False, "second_factor": True})
+    if sign_in and (second_factor or "approval" in given):
+        needed = {"verified": False, "second_factor": True}
         found = factors.confirmed(person)
-        if found is None or not factors.taken(found, otp):
-            factors.failed(request, person)
-            return JsonResponse({"verified": False, "second_factor": True})
+        passkey = factors.passkey_second(person, policy())
+        if "approval" in given:
+            secret = _text(given, "approval")
+            state = approval.consume(assignment, secret) if passkey else "expired"
+            if state != "approved":
+                return JsonResponse({**needed, "approval_status": state})
+        elif otp := given.get("otp"):
+            if found is None or not factors.taken(found, otp):
+                factors.failed(request, person)
+                return JsonResponse(needed)
+            SeatApproval.objects.filter(person=assignment).delete()
+        elif passkey:
+            return JsonResponse(
+                {**needed, "passkey": approval.begin(assignment), "otp": found is not None}
+            )
+        else:
+            return JsonResponse(needed)
     answer = {
         "verified": True,
         "account": link.account(person),

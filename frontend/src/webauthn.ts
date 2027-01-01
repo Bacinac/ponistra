@@ -100,6 +100,11 @@ export async function passkeySecond<T>(): Promise<T> {
   return postJson<T>('/api/auth/second', { credential: answer.toJSON() });
 }
 
+export async function approveSeat(path: string): Promise<void> {
+  const answer = await answered(`${path}/options`);
+  await postJson(path, { credential: answer.toJSON() });
+}
+
 export async function passkeyConfirm(): Promise<void> {
   const answer = await answered('/api/auth/confirm/options');
   await postJson('/api/auth/confirm', { credential: answer.toJSON() });

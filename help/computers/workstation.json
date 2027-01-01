@@ -16,10 +16,12 @@
     "frontend/src/seat/taskbar.tsx#TaskbarPage": "0a6f7b55d628",
     "ponistra-os:agent/internal/seat/pins.go#Seat.updatePins": "fb49c1c022e3",
     "frontend/src/seat/Seat.tsx#Seat": "e60e8d19018b",
-    "frontend/src/seat/person.tsx#SignIn": "3513b871df67",
+    "frontend/src/seatApproval.tsx#SeatApprovalPage": "43fc7c0e5942",
+    "backend/apps/computers/approval.py#confirm": "5e48ff105cf7",
+    "frontend/src/seat/person.tsx#SignIn": "9b8ada389dc0",
     "frontend/src/seat/person.tsx#PersonPage": "dc807e0fcbc1",
     "frontend/src/seat/failure.ts#failure": "aab847e5aca6",
     "frontend/src/seat/rows.tsx#Unread": "11c2d46981da",
-    "ponistra-os:agent/API.md#Seat": "99a45be85f43"
+    "ponistra-os:agent/API.md#Seat": "79463e2d3803"
   }
 }

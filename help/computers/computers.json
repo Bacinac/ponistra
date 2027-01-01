@@ -44,7 +44,7 @@
     "backend/apps/computers/seat.py#checked": "c350e6d3acec",
     "backend/apps/computers/views.py#persons": "4a9d3d9b4003",
     "backend/apps/computers/views.py#person": "afa0224ff8e3",
-    "backend/apps/computers/persons.py#verify": "a76511524223",
+    "backend/apps/computers/persons.py#verify": "ecdd15d375ac",
     "backend/apps/computers/persons.py#session": "9678e045330b",
     "frontend/src/computers/cards.tsx#Cards": "e5d250d318bf",
     "frontend/src/computers/cards.tsx#Measured": "4edb1b51b215",

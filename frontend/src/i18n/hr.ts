@@ -3467,6 +3467,9 @@ export const hr = {
   'error.no_passkey': 'Ovaj račun nema pristupni ključ.',
   'authenticator.title': 'Aplikacija za autentifikaciju',
   'authenticator.code': 'Kôd iz aplikacije za autentifikaciju',
+  'seat.approved': 'Prijava je odobrena. Na računalu odaberite Prijavi se.',
+  'seat.pending': 'Čeka se potvrda pristupnim ključem.',
+  'error.seat_expired': 'Zahtjev za prijavu je istekao. Ponovno pokrenite prijavu na računalu.',
   'authenticator.invalid': 'Kôd nije ispravan.',
   'authenticator.dueTitle': 'Dodajte drugi korak prijave',
   'authenticator.due':

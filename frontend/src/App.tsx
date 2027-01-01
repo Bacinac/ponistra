@@ -27,6 +27,7 @@ const ApplicationsPage = lazily(() => import('./identity'), 'ApplicationsPage');
 const AuthorizePage = lazily(() => import('./identity'), 'AuthorizePage');
 const CalendarPage = lazily(() => import('./calendar'), 'CalendarPage');
 const ChatPage = lazily(() => import('./ChatPage'), 'ChatPage');
+const SeatApprovalPage = lazily(() => import('./seatApproval'), 'SeatApprovalPage');
 const ConnectPage = lazily(() => import('./phoneApp'), 'ConnectPage');
 const ConsentPage = lazily(() => import('./agents'), 'ConsentPage');
 const ContactsPage = lazily(() => import('./contacts'), 'ContactsPage');
@@ -225,6 +226,8 @@ export default function App() {
       </Crash>
     );
   }
+  const approval = /^\/seat\/([a-z2-9]{12})$/.exec(pathname);
+  if (approval) return <SeatApprovalPage key={approval[1]} reference={approval[1]} />;
   if (!session.data.user) return <SignedOut setup={session.data.setup} />;
   if (!session.data.user.visitor) forgetDoor();
   if (session.data.due) {

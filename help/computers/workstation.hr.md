@@ -7,7 +7,7 @@ Radna stanica s Ponistra OS-om otvara Ponistru osobi koja je na njoj prijavljena
 ### Prijava
 
 1. Na početnom zaslonu odaberite {t:auth.signIn}. Upišite svoj račun u Ponistri pod {t:auth.email} i lozinku za Ponistru pod {t:auth.password}, zatim pritisnite {t:auth.signIn}.
-2. Račun s aplikacijom za autentifikaciju zatim traži kod ({t:authenticator.code}); {t:auth.back} vraća na lozinku.
+2. Ako se prikaže QR kod, skenirajte ga ili otvorite prikazanu adresu na uređaju na kojem imate pristupni ključ. Provjerite naziv računala i odaberite {t:auth.passkey}. Nakon poruke „{t:seat.approved}” vratite se na radnu stanicu i odaberite {t:auth.signIn}. Ako se nudi {t:authenticator.code}, umjesto potvrde pristupnim ključem možete upisati taj kod. Za povratak na lozinku odaberite {t:auth.back}.
 3. Ponistra se otvara u svom prozoru, već prijavljena kao vi.
 
 ### Pregledavanje interneta kao gost
@@ -37,7 +37,7 @@ Radna stanica s Ponistra OS-om otvara Ponistru osobi koja je na njoj prijavljena
 
 ## Kako radi
 
-Na radnoj stanici se prijavljuju samo osobe koje njezin upravitelj navede u Infri. Radna stanica provjerava lozinku s Ponistrom i čuva je u obliku sažetka, pa se zaključani zaslon otvara i bez mreže. Kod iz aplikacije za autentifikaciju traži se pri prijavi, nikad pri otključavanju.
+Na radnoj stanici se prijavljuju samo osobe koje njezin upravitelj navede u Infri. Radna stanica provjerava lozinku s Ponistrom i čuva je u obliku sažetka, pa se zaključani zaslon otvara i bez mreže. Drugi se korak traži pri prijavi. Za otključavanje je dovoljna lozinka.
 
 Svaka osoba ima na radnoj stanici svoj preglednik i svoju mapu, sa svojim preuzimanjima. Nakon pokretanja radne stanice nitko nije prijavljen, a programska traka nema aplikacija dok se netko ne prijavi.
 
@@ -47,6 +47,7 @@ Dok radna stanica nije spojena na Ponistru, ne traži prijavu, a zaključani zas
 
 ## Ograničenja
 
+- {t:seat.pending} Potvrdite prijavu na uređaju s pristupnim ključem u roku od dvije minute. Ako se prikaže „{t:error.seat_expired}”, ponovno unesite lozinku za novi QR kod.
 - {t:seat.person.unreachable}: tko se nikad nije prijavio na ovoj radnoj stanici ne može se prijaviti dok se Ponistra ne javi. Tko se prijavljivao, i dalje može otvoriti zaključani zaslon.
 - {t:seat.unauthorised}: {t:seat.unauthorised.text}
 - {t:seat.person.nobody} Stranica {t:seat.page.person} to pokazuje dok radna stanica nije spojena na Ponistru.

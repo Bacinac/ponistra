@@ -486,6 +486,50 @@ test('a joined machine opens for a Ponistra password and its second factor', asy
   expect(sent.at(-1)).toEqual({ account: 'ana@example.com', password: 'right one', otp: '123456' });
 });
 
+test('a passkey-only second step keeps the secret off screen and redeems it on the workstation', async () => {
+  localStorage.clear();
+  const url = 'https://ponistra.example.org/seat/abcdefghjkmn';
+  let person: typeof ANA | null = null;
+  let confirmed = false;
+  serve({
+    'GET /v1/seat/appearance': () => ({ sign_in: 'bacina', desktop: 'coast' }),
+    'GET /v1/seat/person': () => ({ mode: 'ponistra', person }),
+    'GET /v1/seat/network': () => ({ ...NETWORK, cause: 'ok' }),
+    'GET /v1/seat/locale': () => LOCALE,
+    'GET /v1/seat/wifi': () => [],
+    'POST /v1/seat/person': async (request) => {
+      const body = await request.json();
+      const challenge = { second_factor: true, passkey: { url, secret: 'private' }, otp: false };
+      if (!body.approval) return Response.json(challenge, { status: 403 });
+      expect(body).toEqual({ account: 'ana@example.com', password: 'right', approval: 'private' });
+      if (!confirmed)
+        return Response.json({ second_factor: true, approval_status: 'pending' }, { status: 403 });
+      person = ANA;
+      return { mode: 'ponistra', person };
+    },
+  });
+  const user = show();
+  const submit = () => user.click(screen.getByRole('button', { name: 'Sign in' }));
+  await user.click(await screen.findByRole('button', { name: 'Sign in' }));
+  await user.type(await screen.findByLabelText('Email'), 'ana@example.com');
+  await user.type(screen.getByLabelText('Password'), 'right');
+  await submit();
+  expect(await screen.findByText(url)).toBeTruthy();
+  expect(screen.getByRole('img', { name: 'Sign in with Ponistra' })).toBeTruthy();
+  expect(document.body.innerHTML).not.toContain('private');
+  expect(screen.queryByLabelText('Code from the authenticator app')).toBeNull();
+  await submit();
+  expect(await screen.findByText('Waiting for passkey confirmation.')).toBeTruthy();
+  await user.click(screen.getByRole('button', { name: 'Back' }));
+  expect(screen.queryByText(url)).toBeNull();
+  await user.type(screen.getByLabelText('Password'), 'right');
+  await submit();
+  expect(await screen.findByText(url)).toBeTruthy();
+  confirmed = true;
+  await submit();
+  expect(await screen.findByRole('link', { name: 'Ana Horvat' })).toBeTruthy();
+});
+
 test('sound devices of one card go by their port alone', async () => {
   localStorage.clear();
   const mutes: unknown[] = [];

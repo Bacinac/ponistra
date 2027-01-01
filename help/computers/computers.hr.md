@@ -98,7 +98,7 @@ Popis i stanje osvježavaju se čim se promijene, bez ponovnog učitavanja stran
 - {t:computers.error.watch_address} {t:computers.error.watch_no_address}
 - {t:computers.error.not_server} Nadzire samo poslužitelj.
 - {t:computers.error.not_workstation} Korisnike i traku ima samo radna stanica.
-- Zaslon radne stanice ne prima pristupni ključ: tko se mora prijaviti pristupnim ključem ili mu je on jedini drugi faktor, ondje se ne prijavljuje.
+- Za prijavu na radnu stanicu potreban je račun koji dopušta prijavu lozinkom. Drugi korak možete potvrditi pristupnim ključem na drugom uređaju.
 - Traku popisa ureda slaže samo administrator.
 
 ## Povezano

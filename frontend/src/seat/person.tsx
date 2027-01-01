@@ -5,7 +5,8 @@ import { useNavigate } from 'react-router';
 import inverse from '../assets/brand/logo-inverse.svg';
 import { Clock, Wallpaper } from './appearance';
 import { useI18n } from '../i18n';
-import { act, SeatError } from './api';
+import { Qr } from '../qr';
+import { act, SeatError, type SeatPasskey } from './api';
 import { failure } from './failure';
 import { Page, Unread } from './rows';
 import { networkHeading, useAction, useAppearance, usePerson, useStatus } from './seatData';
@@ -26,10 +27,24 @@ export function SignIn({ guest }: { guest?: boolean }) {
   const [account, setAccount] = useState('');
   const [password, setPassword] = useState('');
   const [code, setCode] = useState<string | null>(null);
+  const [passkey, setPasskey] = useState<SeatPasskey>();
   const signIn = useMutation<void, Error, void>({
-    mutationFn: () => act('person', { account, password, ...(code !== null && { otp: code }) }),
+    mutationFn: () =>
+      act('person', {
+        account,
+        password,
+        ...(code ? { otp: code } : passkey && { approval: passkey.secret }),
+      }),
     onError: (error) => {
-      if (error instanceof SeatError && error.secondFactor && code === null) setCode('');
+      if (!(error instanceof SeatError)) return;
+      if (error.approvalStatus === 'expired') {
+        setPasskey(undefined);
+        setPassword('');
+        setCode(null);
+      } else if (error.secondFactor && code === null) {
+        setPasskey(error.passkey);
+        setCode('');
+      }
     },
     onSettled: () => queryClient.invalidateQueries({ queryKey: PERSON }),
   });
@@ -39,6 +54,7 @@ export function SignIn({ guest }: { guest?: boolean }) {
       signIn.reset();
       setAccount('');
       setPassword('');
+      setPasskey(undefined);
       setCode(null);
     },
     onSettled: () => queryClient.invalidateQueries({ queryKey: PERSON }),
@@ -47,11 +63,13 @@ export function SignIn({ guest }: { guest?: boolean }) {
   const refused = signIn.error ?? enterGuest.error;
   const asked = refused instanceof SeatError && refused.secondFactor && code === '';
   const message =
-    refused && !asked
-      ? signIn.error && refused instanceof SeatError && refused.status === 403
-        ? t(refused.secondFactor ? 'authenticator.invalid' : 'auth.invalid')
-        : failure(refused, t, { 503: 'seat.person.unreachable' })
-      : null;
+    refused instanceof SeatError && refused.approvalStatus
+      ? t(refused.approvalStatus === 'expired' ? 'error.seat_expired' : 'seat.pending')
+      : refused && !asked
+        ? signIn.error && refused instanceof SeatError && refused.status === 403
+          ? t(refused.secondFactor ? 'authenticator.invalid' : 'auth.invalid')
+          : failure(refused, t, { 503: 'seat.person.unreachable' })
+        : null;
   function back() {
     if (busy) return;
     if (code === null) {
@@ -59,6 +77,7 @@ export function SignIn({ guest }: { guest?: boolean }) {
       setAccount('');
     }
     setCode(null);
+    setPasskey(undefined);
     setPassword('');
     signIn.reset();
     enterGuest.reset();
@@ -152,13 +171,19 @@ export function SignIn({ guest }: { guest?: boolean }) {
                 onChange={(event) => setPassword(event.target.value)}
               />
             </label>
-            {code !== null && (
+            {passkey && (
+              <div className="flex flex-col items-center gap-2 text-sm">
+                <Qr text={passkey.url} label={t('machine.signIn.ponistra')} />
+                <span className="break-all font-mono">{passkey.url}</span>
+              </div>
+            )}
+            {code !== null && (!passkey || passkey.otp) && (
               <label className="flex flex-col gap-1 text-sm">
                 {t('authenticator.code')}
                 <Input
                   inputMode="numeric"
                   autoComplete="one-time-code"
-                  required
+                  required={!passkey}
                   autoFocus
                   value={code}
                   onChange={(event) => setCode(event.target.value)}

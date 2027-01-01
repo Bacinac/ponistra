@@ -7,7 +7,7 @@ A workstation with Ponistra OS opens Ponistra for the person signed in at it, wi
 ### Signing in
 
 1. On the welcome screen, select {t:auth.signIn}. Enter your Ponistra account under {t:auth.email} and your Ponistra password under {t:auth.password}, then press {t:auth.signIn}.
-2. An account with an authenticator app then asks for the {t:authenticator.code}; {t:auth.back} returns to the password.
+2. If a QR code appears, scan it or open the displayed address on the device with your passkey. Check the workstation name and choose {t:auth.passkey}. After {t:seat.approved} return to the workstation and select {t:auth.signIn}. If your account offers {t:authenticator.code}, you can enter that code instead. Select {t:auth.back} to return to the password.
 3. Ponistra opens in its window, already signed in as you.
 
 ### Guest browsing
@@ -37,7 +37,7 @@ A workstation with Ponistra OS opens Ponistra for the person signed in at it, wi
 
 ## How it works
 
-Only the people the workstation's manager lists in Infra sign in at it. The workstation checks the password with Ponistra and keeps it hashed, so the lock opens without a network too. The authenticator code is asked at a sign-in, never at the lock.
+Only the people the workstation's manager lists in Infra sign in at it. The workstation checks the password with Ponistra and keeps it hashed, so the lock opens without a network too. A second step applies to sign-in. Unlocking takes the password alone.
 
 Each person has a browser and a folder of their own on the workstation, with their downloads. Nobody is signed in after the workstation starts, and the taskbar has no apps until someone signs in.
 
@@ -47,6 +47,7 @@ Before the workstation is joined to Ponistra it asks for no sign-in, and its loc
 
 ## Limits
 
+- {t:seat.pending} Confirm on the device that holds your passkey within two minutes. If you see “{t:error.seat_expired}”, enter the password again to request a fresh QR code.
 - {t:seat.person.unreachable}: someone who never signed in at this workstation cannot sign in until Ponistra answers. Someone who did can still open the lock.
 - {t:seat.unauthorised}: {t:seat.unauthorised.text}
 - {t:seat.person.nobody} The page {t:seat.page.person} shows it while the workstation is not joined to Ponistra.

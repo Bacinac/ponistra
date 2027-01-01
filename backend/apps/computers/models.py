@@ -149,6 +149,21 @@ class InventoryProbe(models.Model):
         return str(self.pk)
 
 
+class SeatApproval(models.Model):
+    """A password accepted at a workstation, waiting for the same person's passkey."""
+
+    person = models.OneToOneField(Person, on_delete=models.DB_CASCADE, related_name="+")
+    reference = models.CharField(max_length=16, unique=True)
+    digest = models.CharField(max_length=64)
+    expires_at = models.DateTimeField(db_index=True)
+    approved_by = models.ForeignKey(
+        "users.Passkey", on_delete=models.DB_CASCADE, null=True, related_name="+"
+    )
+
+    def __str__(self) -> str:
+        return f"Approval for workstation user {self.person_id}"
+
+
 class SeatCode(models.Model):
     """A one-time code a workstation hands the browser of the person who just signed in at its
     screen, kept as its sha256: it opens their Ponistra session once, within minutes."""
