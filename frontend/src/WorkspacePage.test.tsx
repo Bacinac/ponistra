@@ -1,7 +1,10 @@
 // @vitest-environment jsdom
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import Markdown from 'react-markdown';
 import { beforeEach, expect, onTestFinished, test, vi } from 'vitest';
 import { open, serve } from './testing';
+
+vi.mock('react-markdown', { spy: true });
 
 vi.mock('./Terminal', () => ({
   TerminalPanel: ({ name }: { name: string }) => <p>{`Terminal: ${name}`}</p>,
@@ -1774,6 +1777,20 @@ test('the latest coordinator is read here, a message going to its panel by Enter
     ]),
   );
   await waitFor(() => expect(field).toHaveProperty('value', ''));
+});
+
+test('typing a reply leaves the Markdown of earlier answers alone', async () => {
+  const renders = vi.mocked(Markdown).mockClear();
+  served();
+  const { settled } = open('/workspace', OWNER);
+  await screen.findByText('Krug je otvoren.');
+  await settled();
+  expect(renders).toHaveBeenCalled();
+  renders.mockClear();
+  const field = screen.getByRole('textbox', { name: 'Poruka chatu' });
+  fireEvent.change(field, { target: { value: 'nastavi' } });
+  expect(field).toHaveProperty('value', 'nastavi');
+  expect(renders).not.toHaveBeenCalled();
 });
 
 test("the agent's words read as Markdown and what the harness told it as a line of its own", async () => {

@@ -1,6 +1,6 @@
 # The workstation
 
-A workstation with Ponistra OS opens Ponistra for the person signed in at it, with a taskbar of apps and the workstation's own settings.
+A Ponistra OS workstation signs you in to Ponistra and gives you a desktop with a taskbar and settings for the computer.
 
 ## How to use it
 
@@ -8,7 +8,7 @@ A workstation with Ponistra OS opens Ponistra for the person signed in at it, wi
 
 1. On the welcome screen, select {t:auth.signIn}. Enter your Ponistra account under {t:auth.email} and your Ponistra password under {t:auth.password}, then press {t:auth.signIn}.
 2. If a QR code appears, scan it or open the displayed address on the device with your passkey. Check the workstation name and choose {t:auth.passkey}. After {t:seat.approved} return to the workstation and select {t:auth.signIn}. If your account offers {t:authenticator.code}, you can enter that code instead. Select {t:auth.back} to return to the password.
-3. Ponistra opens in its window, already signed in as you.
+3. You are signed in to Ponistra. Select Ponistra on the taskbar to bring its window to the front or reopen it after closing it.
 
 ### Guest browsing
 

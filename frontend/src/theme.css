@@ -1,3 +1,15 @@
+@theme {
+  --animate-spin: spin 1s steps(12) infinite;
+  --animate-pulse: pulse 2s steps(12) infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --animate-spin: none;
+    --animate-pulse: none;
+  }
+}
+
 :root {
   --scheme: light dark;
   color-scheme: var(--scheme);

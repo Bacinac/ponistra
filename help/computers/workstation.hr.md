@@ -1,6 +1,6 @@
 # Radna stanica
 
-Radna stanica s Ponistra OS-om otvara Ponistru osobi koja je na njoj prijavljena, uz programsku traku s aplikacijama i vlastite postavke radne stanice.
+Radna stanica s Ponistra OS-om prijavljuje vas u Ponistru i prikazuje radnu površinu s programskom trakom i postavkama računala.
 
 ## Kako se koristi
 
@@ -8,7 +8,7 @@ Radna stanica s Ponistra OS-om otvara Ponistru osobi koja je na njoj prijavljena
 
 1. Na početnom zaslonu odaberite {t:auth.signIn}. Upišite svoj račun u Ponistri pod {t:auth.email} i lozinku za Ponistru pod {t:auth.password}, zatim pritisnite {t:auth.signIn}.
 2. Ako se prikaže QR kod, skenirajte ga ili otvorite prikazanu adresu na uređaju na kojem imate pristupni ključ. Provjerite naziv računala i odaberite {t:auth.passkey}. Nakon poruke „{t:seat.approved}” vratite se na radnu stanicu i odaberite {t:auth.signIn}. Ako se nudi {t:authenticator.code}, umjesto potvrde pristupnim ključem možete upisati taj kod. Za povratak na lozinku odaberite {t:auth.back}.
-3. Ponistra se otvara u svom prozoru, već prijavljena kao vi.
+3. Prijavljeni ste u Ponistru. Na programskoj traci odaberite Ponistru da biste prikazali njezin prozor ili ga ponovno otvorili nakon zatvaranja.
 
 ### Pregledavanje interneta kao gost
 

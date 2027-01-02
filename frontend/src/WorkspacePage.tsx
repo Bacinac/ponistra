@@ -48,6 +48,7 @@ import {
 } from 'lucide-react';
 import {
   createContext,
+  memo,
   useCallback,
   useContext,
   useEffect,
@@ -2403,9 +2404,7 @@ function Questions({ session, questions }: { session: string; questions: Questio
               </span>
             )}
             <span className="font-medium">
-              <Markdown remarkPlugins={[remarkGfm]} components={INLINE}>
-                {asked.question}
-              </Markdown>
+              <MessageText text={asked.question} inline />
             </span>
           </legend>
           <div className="flex flex-col gap-1.5">
@@ -2492,7 +2491,6 @@ function grouped(said: Said[]): Shown[] {
   return shown;
 }
 
-/** GFM as React elements: HTML in the text stays text, links leave the page. */
 /** Puts a text on the clipboard, saying for a moment that it did or that it could not. */
 function CopyButton({ text, className = '' }: { text: () => string; className?: string }) {
   const { t } = useI18n();
@@ -2576,6 +2574,20 @@ const MARKDOWN: Components = {
 
 const INLINE: Components = { a: MARKDOWN.a, p: ({ node, ...props }) => <span {...props} /> };
 
+const MessageText = memo(function MessageText({
+  text,
+  inline,
+}: {
+  text: string;
+  inline?: boolean;
+}) {
+  return (
+    <Markdown remarkPlugins={[remarkGfm]} components={inline ? INLINE : MARKDOWN}>
+      {text}
+    </Markdown>
+  );
+});
+
 function Bubble({
   said,
   pinned = false,
@@ -2626,9 +2638,7 @@ function Bubble({
     >
       {lost}
       {time && <span className="text-muted">{time}</span>}
-      <Markdown remarkPlugins={[remarkGfm]} components={MARKDOWN}>
-        {said.text}
-      </Markdown>
+      <MessageText text={said.text} />
       <div className="-mr-1 -mb-1 flex justify-end">
         <CopyButton text={() => said.text} />
       </div>
@@ -2834,32 +2844,35 @@ function Conversation({
     if (below <= 0) return;
     shown.scrollTop += Math.max(0, Math.min(below, block.top - view.top - held));
   };
-  const shownSaid = grouped(said);
-  // The day named above an entry whose day differs from the last dated one before it.
-  let lastDay: string | null = null;
-  const dayLines = shownSaid.map((shown) => {
-    const at = dayOf(shown);
-    const named = at && formatDay(at);
-    if (!named || named === lastDay) return null;
-    lastDay = named;
-    return named;
-  });
-  const pinned = shownSaid.findLastIndex(
-    (shown) => !shown.tools && shown.said.role === 'user' && !shown.said.lost,
-  );
-  // The answer to the owner's latest words: the last text of the turn they began, which a turn
-  // that another chat's message or a background task began after it does not displace.
-  let anchor = -1;
-  for (let at = pinned + 1; at < shownSaid.length; at++) {
-    const shown = shownSaid[at];
-    if (shown.tools) continue;
-    if (
-      shown.said.role === 'harness' &&
-      (shown.said.kind === 'peer' || shown.said.kind === 'task')
-    ) {
-      if (anchor >= 0) break;
-    } else if (shown.said.role === 'assistant') anchor = at;
-  }
+  const { shownSaid, dayLines, pinned, anchor } = useMemo(() => {
+    const shownSaid = grouped(said);
+    // The day named above an entry whose day differs from the last dated one before it.
+    let lastDay: string | null = null;
+    const dayLines = shownSaid.map((shown) => {
+      const at = dayOf(shown);
+      const named = at && formatDay(at);
+      if (!named || named === lastDay) return null;
+      lastDay = named;
+      return named;
+    });
+    const pinned = shownSaid.findLastIndex(
+      (shown) => !shown.tools && shown.said.role === 'user' && !shown.said.lost,
+    );
+    // The answer to the owner's latest words: the last text of the turn they began, which a turn
+    // that another chat's message or a background task began after it does not displace.
+    let anchor = -1;
+    for (let at = pinned + 1; at < shownSaid.length; at++) {
+      const shown = shownSaid[at];
+      if (shown.tools) continue;
+      if (
+        shown.said.role === 'harness' &&
+        (shown.said.kind === 'peer' || shown.said.kind === 'task')
+      ) {
+        if (anchor >= 0) break;
+      } else if (shown.said.role === 'assistant') anchor = at;
+    }
+    return { shownSaid, dayLines, pinned, anchor };
+  }, [said, formatDay]);
   const ownerWords = pinned >= 0 && !shownSaid[pinned].tools ? shownSaid[pinned].said : null;
   const ownerKey = `${id} ${ownerWords?.at ?? ''} ${ownerWords?.text ?? ''}`;
   useLayoutEffect(() => {
